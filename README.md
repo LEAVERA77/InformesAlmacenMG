@@ -9,6 +9,10 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
 
 **Demo / uso:** https://leavera77.github.io/InformesAlmacenMG/
 
+> **Toda la aplicación es un solo archivo: [`index.html`](index.html)** (≈ 2 MB). Incluye el código,
+> la biblioteca de lectura de PDF y su worker embebidos: no necesita internet, ni servidor, ni
+> instalar nada. Se puede descargar, copiar por pendrive y abrir con doble clic.
+
 ---
 
 ## Cómo se usa
@@ -70,34 +74,33 @@ npm test           # prueba de extracción y agregaciones en Node
 Estructura:
 
 ```
+index.html            ← la página (build autocontenido, es lo único que se publica)
+build.mjs             empaqueta src/ + pdf.js en ese único archivo
 src/extract.js        parseo del PDF (pdf.js) → movimientos
 src/aggregate.js      KPIs, series, rankings y conclusiones automáticas
 src/charts.js         gráficos SVG (y conversión a PNG para el DOCX)
 src/docx-builder.js   armado del documento Word (docx)
 src/app.js            interfaz: carga, selección de período, vista previa y descarga
 src/index.html        maqueta de la página
-docs/                 build publicado (GitHub Pages)
-examples/             informe de ejemplo generado con la app
+examples/             PDF de ejemplo e informes generados con la app
 test/                 pruebas y scripts de verificación
 ```
 
 ### Publicación
 
-El sitio es estático: alcanza con publicar la carpeta `docs/`.
+El sitio es un único archivo: `index.html` en la raíz del repositorio.
 
-- **GitHub Pages:** Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/docs`.
-  Queda online en `https://leavera77.github.io/InformesAlmacenMG/`.
-- **Automático con Actions:** si preferís un workflow, el token usado para el push necesita el
-  permiso `workflow`. El archivo listo para usar está en `extras/github-workflow-deploy.yml`:
-  copialo a `.github/workflows/deploy.yml` y activá Pages con *GitHub Actions* como origen.
-- **Sin internet:** descargá `docs/index.html`, `docs/app.js` y `docs/pdf.worker.min.mjs` en la
-  misma carpeta y abrí `index.html`.
+- **GitHub Pages:** Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
+  Queda online en `https://leavera77.github.io/InformesAlmacenMG/` (el `index.html` se sirve solo).
+- **Sin internet:** descargá `index.html`, abrilo con doble clic y listo.
+- **Automático con Actions (opcional):** requiere un token con permiso `workflow`; un workflow
+  mínimo sería `npm ci && npm run build` y publicar la raíz. No es necesario para Pages.
 
 ### Pruebas
 
 ```bash
 npm test    # extrae el PDF de examples/ y valida totales, gráficos y agregaciones
-npm i -D puppeteer && npm run e2e   # prueba punta a punta en un navegador real (genera el DOCX)
+npm run e2e # abre index.html en un navegador real, sube el PDF y genera el DOCX
 ```
 
 ## Notas

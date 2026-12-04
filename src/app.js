@@ -9,8 +9,15 @@ import {
 } from './charts.js';
 import { construirDocx } from './docx-builder.js';
 
-// El worker de pdf.js se copia junto a app.js en el build (build.mjs).
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', document.baseURI).toString();
+// El worker de pdf.js viaja embebido en index.html (ver build.mjs): se crea un
+// Blob para que la app funcione incluso abriendo el archivo con doble clic.
+function configurarWorker() {
+  const nodo = document.getElementById('pdfjs-worker');
+  if (!nodo) return;
+  const url = URL.createObjectURL(new Blob([nodo.textContent], { type: 'text/javascript' }));
+  pdfjsLib.GlobalWorkerOptions.workerSrc = url;
+}
+configurarWorker();
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,6 +48,7 @@ async function procesarArchivo(file) {
   $('status').textContent = `Leyendo ${file.name} (${formatBytes(file.size)})…`;
 
   try {
+    configurarWorker(); // refuerzo: el worker viaja inline en index.html
     const buf = await file.arrayBuffer();
     const t0 = performance.now();
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
@@ -316,5 +324,3 @@ $('tipoChips').addEventListener('click', (e) => {
 $('anio').addEventListener('change', () => { if (estado.movimientos) actualizarMeses(); });
 $('btnGenerar').addEventListener('click', generar);
 $('btnDocx').addEventListener('click', descargarDocx);
-
-window.__appReady = true;

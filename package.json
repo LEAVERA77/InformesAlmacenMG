@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "dev": "node build.mjs && npx http-server docs -p 8080 -c-1",
+    "dev": "node build.mjs && http-server . -p 8080 -c-1 -o /index.html",
+    "watch": "node build.mjs --watch",
     "test": "node test/test-parse.mjs \"examples/Informe Almacén- Diciembre 04-2026.pdf\"",
-    "e2e": "node test/e2e6.mjs"
+    "e2e": "node test/e2e-single.mjs http"
   },
   "keywords": [
     "informes",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.12",
+    "http-server": "^14.1.1",
     "puppeteer": "^24.40.0"
   }
 }
