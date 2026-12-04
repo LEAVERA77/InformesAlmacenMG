@@ -62,7 +62,7 @@ ejemplo dan exactamente el mismo total ($ 21.016.004,06) por los dos caminos, y 
 
 ```bash
 npm install
-npm run build      # genera docs/ (app.js + index.html + worker de pdf.js)
+npm run build     # genera docs/ (app.js, index.html y worker de pdf.js)
 npm run dev        # build + servidor local en http://localhost:8080
 npm test           # prueba de extracción y agregaciones en Node
 ```
@@ -81,7 +81,24 @@ examples/             informe de ejemplo generado con la app
 test/                 pruebas y scripts de verificación
 ```
 
-Publicación: el contenido de `docs/` se sirve con GitHub Pages (rama `main`, carpeta `/docs`).
+### Publicación
+
+El sitio es estático: alcanza con publicar la carpeta `docs/`.
+
+- **GitHub Pages:** Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/docs`.
+  Queda online en `https://leavera77.github.io/InformesAlmacenMG/`.
+- **Automático con Actions:** si preferís un workflow, el token usado para el push necesita el
+  permiso `workflow`. El archivo listo para usar está en `extras/github-workflow-deploy.yml`:
+  copialo a `.github/workflows/deploy.yml` y activá Pages con *GitHub Actions* como origen.
+- **Sin internet:** descargá `docs/index.html`, `docs/app.js` y `docs/pdf.worker.min.mjs` en la
+  misma carpeta y abrí `index.html`.
+
+### Pruebas
+
+```bash
+npm test    # extrae el PDF de examples/ y valida totales, gráficos y agregaciones
+npm i -D puppeteer && npm run e2e   # prueba punta a punta en un navegador real (genera el DOCX)
+```
 
 ## Notas
 
