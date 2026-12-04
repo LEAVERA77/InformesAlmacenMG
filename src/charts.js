@@ -40,30 +40,52 @@ function ejeY(w, x, y0, y1, max) {
 }
 
 // --- 1. Barras agrupadas ingreso / egreso por mes ---------------------------
-export function chartSerieMensual(serie, { width = 900, height = 340 } = {}) {
-  const m = { l: 58, r: 12, t: 52, b: 46 };
+export function chartSerieMensual(serie, { width = 900, height = 360 } = {}) {
+  // Tres corrientes de ingreso separadas (nunca sumadas entre sí) y los egresos:
+  // 1) recepciones desde el Almacén Central de Paraná, 2) devoluciones de materiales,
+  // 3) ingresos propios del almacén, 4) egresos.
+  const m = { l: 58, r: 12, t: 52, b: 62 };
   const w = width - m.l - m.r;
   const h = height - m.t - m.b;
   const max = Math.max(1, ...serie.map((d) => Math.max(d.ingreso, d.egreso)));
+  const series = [
+    { campo: 'parana', color: '#1f6fb2', nombre: 'Desde Paraná' },
+    { campo: 'devolucion', color: '#7b5ea7', nombre: 'Devoluciones' },
+    { campo: 'propio', color: '#2e8b57', nombre: 'Ingresos propios' },
+    { campo: 'egreso', color: '#e07b39', nombre: 'Egresos' },
+  ];
   let s = svgOpen(width, height);
   s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
-  s += titulo(0, 'Evolución mensual de ingresos y egresos', 'Valores expresados en pesos');
+  s += titulo(0, 'Evolución mensual de ingresos y egresos',
+    'Las tres corrientes de ingreso se muestran separadas (no se suman entre sí)');
   s += ejeY(m.l + w, m.l, m.t, m.t + h, max);
-  const bw = Math.max(6, (w / serie.length) * 0.32);
+  const paso = w / Math.max(1, serie.length);
+  const bw = Math.max(4, (paso * 0.72) / series.length);
   serie.forEach((d, i) => {
-    const cx = m.l + (w / serie.length) * (i + 0.5);
-    const hI = (d.ingreso / max) * h;
-    const hE = (d.egreso / max) * h;
-    s += `<rect x="${(cx - bw - 2).toFixed(1)}" y="${(m.t + h - hI).toFixed(1)}" width="${bw.toFixed(1)}" height="${hI.toFixed(1)}" fill="#0f4c81"/>`;
-    s += `<rect x="${(cx + 2).toFixed(1)}" y="${(m.t + h - hE).toFixed(1)}" width="${bw.toFixed(1)}" height="${hE.toFixed(1)}" fill="#e07b39"/>`;
-    if (d.ingreso > 0) s += `<text x="${(cx - bw / 2 - 2).toFixed(1)}" y="${(m.t + h - hI - 4).toFixed(1)}" font-size="9" fill="#0f4c81" text-anchor="middle">${fmtCorto(d.ingreso)}</text>`;
-    if (d.egreso > 0) s += `<text x="${(cx + bw / 2 + 2).toFixed(1)}" y="${(m.t + h - hE - 4).toFixed(1)}" font-size="9" fill="#e07b39" text-anchor="middle">${fmtCorto(d.egreso)}</text>`;
+    const cx = m.l + paso * (i + 0.5);
+    series.forEach((sf, k) => {
+      const val = d[sf.campo] || 0;
+      if (val <= 0) return;
+      const hh = (val / max) * h;
+      const x = cx - (bw * series.length) / 2 + k * bw;
+      s += `<rect x="${x.toFixed(1)}" y="${(m.t + h - hh).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${hh.toFixed(1)}" fill="${sf.color}"/>`;
+    });
+    // se rotula el valor del egreso y, si no hay egresos, el de Paraná
+    const valorTxt = d.egreso > 0 ? d.egreso : d.parana;
+    if (valorTxt > 0) {
+      const hh = (valorTxt / max) * h;
+      s += `<text x="${cx.toFixed(1)}" y="${(m.t + h - hh - 5).toFixed(1)}" font-size="9" fill="#41505e" text-anchor="middle">${fmtCorto(valorTxt)}</text>`;
+    }
     s += `<text x="${cx.toFixed(1)}" y="${m.t + h + 16}" font-size="10" fill="#41505e" text-anchor="middle">${esc(d.etiqueta)}</text>`;
   });
   s += `<line x1="${m.l}" y1="${m.t + h}" x2="${m.l + w}" y2="${m.t + h}" stroke="#9aa7b4"/>`;
-  const ly = height - 12;
-  s += `<rect x="${m.l}" y="${ly - 9}" width="11" height="11" fill="#0f4c81"/><text x="${m.l + 17}" y="${ly}" font-size="11" fill="#41505e">Ingresos</text>`;
-  s += `<rect x="${m.l + 86}" y="${ly - 9}" width="11" height="11" fill="#e07b39"/><text x="${m.l + 103}" y="${ly}" font-size="11" fill="#41505e">Egresos</text>`;
+  let lx = m.l;
+  const ly = height - 22;
+  for (const sf of series) {
+    s += `<rect x="${lx}" y="${ly - 9}" width="11" height="11" fill="${sf.color}"/>`;
+    s += `<text x="${lx + 17}" y="${ly}" font-size="11" fill="#41505e">${sf.nombre}</text>`;
+    lx += 26 + sf.nombre.length * 6.3;
+  }
   s += '</svg>';
   return s;
 }

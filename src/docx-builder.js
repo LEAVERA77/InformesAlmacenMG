@@ -147,8 +147,11 @@ function imagen(chart, { maxAnchoCm = 16.5 } = {}) {
 }
 
 function kpiCards(r) {
+  const parKpi = r.parana || { ingresos: 0 };
+  const devKpi = r.devolucion || { ingresos: 0 };
   const items = [
-    ['Ingresos', `$ ${money0(r.ingresos)}`, AZUL],
+    ['Desde Paraná', `$ ${money0(parKpi.ingresos || 0)}`, '1F6FB2'],
+    ['Devoluciones', `$ ${money0(devKpi.ingresos || 0)}`, '7B5EA7'],
     ['Egresos', `$ ${money0(r.egresos)}`, NARANJA],
     ['Saldo del período', `$ ${money0(r.saldo)}`, r.saldo >= 0 ? '2E8B57' : 'C0392B'],
     ['Movimientos', num(r.movimientos), '5D6D7E'],
@@ -156,7 +159,7 @@ function kpiCards(r) {
   const cells = items.map(
     (it, i) =>
       new TableCell({
-        width: { size: tw(25), type: WidthType.DXA },
+        width: { size: tw(20), type: WidthType.DXA },
         shading: { type: ShadingType.CLEAR, fill: 'F6F9FC', color: 'auto' },
         borders: {
           top: { style: BorderStyle.SINGLE, size: 18, color: it[2] },
@@ -180,7 +183,7 @@ function kpiCards(r) {
       })
   );
   return new Table({
-    columnWidths: [tw(25), tw(25), tw(25), tw(25)],
+    columnWidths: [tw(20), tw(20), tw(20), tw(20), tw(20)],
     width: { size: ANCHO_UTIL, type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
     borders: {
@@ -209,6 +212,9 @@ const filaEtiqueta = (label, value) =>
 export async function construirDocx({ resumen, charts, opciones }) {
   const { cabecera = {}, detalle = null, incluirDetalle = false, limiteDetalle = 0, base = null } = opciones;
   const r = resumen;
+  // corrientes separadas: recepciones desde Paraná y devoluciones (nunca se mezclan)
+  const par = r.parana || { ingresos: 0, movimientos: 0, top: [] };
+  const dev = r.devolucion || { ingresos: 0, movimientos: 0, top: [] };
   const hoy = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' });
 
   // ---- portada -----------------------------------------------------------
@@ -278,7 +284,21 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Detalle', ancho: 27, align: AlignmentType.RIGHT },
       ],
       [
-        ['Ingresos al almacén (recepciones y devoluciones)', `$ ${money(r.ingresos)}`, `${num(r.nIng)} mov.`],
+        [
+          'Recepciones desde el Almacén Central de Paraná',
+          `$ ${money(par.ingresos || 0)}`,
+          `${num(par.movimientos || 0)} mov.`,
+        ],
+        [
+          'Devoluciones de materiales al almacén',
+          `$ ${money(dev.ingresos || 0)}`,
+          `${num(dev.movimientos || 0)} mov.`,
+        ],
+        [
+          'Ingresos propios del almacén (sin Paraná ni devoluciones)',
+          `$ ${money((r.propio || {}).ingresos || 0)}`,
+          `${num((r.propio || {}).movimientos || 0)} mov.`,
+        ],
         ['Egresos del almacén (consumos, proyectos y salidas)', `$ ${money(r.egresos)}`, `${num(r.nEgr)} mov.`],
         ['Resultado neto del período', `$ ${money(r.saldo)}`, r.saldo >= 0 ? 'Superávit' : 'Déficit'],
         ['Cantidad ingresada', num(r.cantIng), `${num(r.movimientos)} movimientos totales`],
@@ -333,6 +353,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
     cuerpo.push(h2('2.4. Recepciones desde el Almacén Central de Paraná'));
     cuerpo.push(imagen(charts.tipoParana, { maxAnchoCm: 16.5 }));
   }
+  // marcador
   if (charts.centro) {
     cuerpo.push(h2('2.5. Consumo por centro de costo'));
     cuerpo.push(
@@ -374,9 +395,12 @@ export async function construirDocx({ resumen, charts, opciones }) {
   // corresponde listar meses en cero
   let serieTabla = r.serieMensual.filter((d) => d.movs > 0);
   if (!serieTabla.length) serieTabla = r.serieMensual.slice(0, 1);
+  // tres corrientes de ingreso separadas: desde Paraná, devoluciones y propias
   const filasMes = serieTabla.map((d) => [
     `${d.etiqueta}`.replace(/^(\w)/, (m) => m.toUpperCase()),
-    `$ ${money0(d.ingreso)}`,
+    `$ ${money0(d.parana)}`,
+    `$ ${money0(d.devolucion)}`,
+    `$ ${money0(d.propio)}`,
     `$ ${money0(d.egreso)}`,
     `$ ${money0(d.ingreso - d.egreso)}`,
     num(d.movs),
@@ -384,17 +408,21 @@ export async function construirDocx({ resumen, charts, opciones }) {
   cuerpo.push(
     tabla(
       [
-        { titulo: 'Mes', ancho: 14 },
-        { titulo: 'Ingresos', ancho: 27, align: AlignmentType.RIGHT },
-        { titulo: 'Egresos', ancho: 27, align: AlignmentType.RIGHT },
-        { titulo: 'Saldo', ancho: 22, align: AlignmentType.RIGHT },
-        { titulo: 'Mov.', ancho: 10, align: AlignmentType.RIGHT },
+        { titulo: 'Mes', ancho: 11 },
+        { titulo: 'Desde Paraná', ancho: 18, size: 16, align: AlignmentType.RIGHT },
+        { titulo: 'Devoluciones', ancho: 16, size: 16, align: AlignmentType.RIGHT },
+        { titulo: 'Ingresos propios', ancho: 16, size: 16, align: AlignmentType.RIGHT },
+        { titulo: 'Egresos', ancho: 18, size: 16, align: AlignmentType.RIGHT },
+        { titulo: 'Saldo', ancho: 15, size: 16, align: AlignmentType.RIGHT },
+        { titulo: 'Mov.', ancho: 8, size: 16, align: AlignmentType.RIGHT },
       ],
       filasMes,
       {
         totales: [
           'TOTAL',
-          `$ ${money0(r.ingresos)}`,
+          `$ ${money0((r.parana || {}).ingresos || 0)}`,
+          `$ ${money0((r.devolucion || {}).ingresos || 0)}`,
+          `$ ${money0((r.propio || {}).ingresos || 0)}`,
           `$ ${money0(r.egresos)}`,
           `$ ${money0(r.saldo)}`,
           num(r.movimientos),
@@ -412,8 +440,25 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
         { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
       ],
-      r.porTipo.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)]),
+      r.porTipo.map((x) => [
+        /rcpcion trnsto|recepcion trnsto|trnsto slctud|recepcion en transito|rcpcion en transito/i.test(x.nombre)
+          ? `${x.nombre} (desde Paraná)`
+          : /devoluci/i.test(x.nombre)
+            ? `${x.nombre} (devolución al almacén)`
+            : x.nombre,
+        `$ ${money0(x.ingreso)}`,
+        `$ ${money0(x.egreso)}`,
+        num(x.movs),
+      ]),
       { totales: filaTotales([`$ ${money0(r.ingresos)}`, `$ ${money0(r.egresos)}`, num(r.movimientos)]) }
+    )
+  );
+  cuerpo.push(
+    p(
+      'Los ingresos por "Recepción en Tránsito" / "Rcpción Trnsto Slctud Interna" corresponden al ' +
+        'Almacén Central de Paraná; los de "Devolucion Gasto" son materiales que vuelven de las ' +
+        'áreas. Son corrientes distintas y se informan por separado (puntos 3.5 y 3.7).',
+      { size: 17, italics: true, color: GRIS, after: 120 }
     )
   );
 
@@ -461,7 +506,6 @@ export async function construirDocx({ resumen, charts, opciones }) {
   // ---- 3.5 recepción desde Paraná ---------------------------------------
   // (sin salto de página: los saltos se insertan recién al armar el documento,
   //  así no quedan páginas en blanco cuando la sección entra en la anterior)
-  const par = r.parana || { movimientos: 0 };
   cuerpo.push(h2('3.5. Recepción de materiales desde el Almacén Central de Paraná'));
   cuerpo.push(
     p(
@@ -483,9 +527,9 @@ export async function construirDocx({ resumen, charts, opciones }) {
         ['Materiales recibidos desde Paraná (ingresos)', `$ ${money(par.ingresos || 0)}`, `${num(par.movimientos || 0)} mov.`],
         ['Cantidad total recibida', num(par.cantIng || 0), `${num(par.articulos || 0)} artículos`],
         [
-          'Participación en el total de ingresos',
-          `${r.ingresos ? (((par.ingresos || 0) / r.ingresos) * 100).toFixed(1) : '0'}%`,
-          `de $ ${money0(r.ingresos)}`,
+          'Participación sobre las recepciones',
+          `${(par.participacion || 0).toFixed(1)}%`,
+          'no incluye devoluciones',
         ],
         [
           'Movimientos propios del almacén',
@@ -580,7 +624,58 @@ export async function construirDocx({ resumen, charts, opciones }) {
     )
   );
 
-  cuerpo.push(h2('3.7. Unidades de medida involucradas'));
+  // ---- devoluciones de materiales al almacén -----------------------------
+  if ((dev.movimientos || 0) > 0) {
+    cuerpo.push(h2('3.7. Devoluciones de materiales al almacén'));
+    cuerpo.push(
+      p(
+        'Los ingresos por "Devolucion Gasto" son materiales que vuelven al almacén desde las ' +
+          'áreas y no son recepciones del Almacén Central de Paraná: se informan en forma ' +
+          'separada para no mezclarlos con el tránsito del punto 3.5.',
+        { size: 17, italics: true, color: GRIS, after: 140 }
+      )
+    );
+    cuerpo.push(
+      tabla(
+        [
+          { titulo: 'Indicador', ancho: 52 },
+          { titulo: 'Valor', ancho: 26, align: AlignmentType.RIGHT },
+          { titulo: 'Detalle', ancho: 22, align: AlignmentType.RIGHT },
+        ],
+        [
+          ['Materiales devueltos al almacén', `$ ${money(dev.ingresos || 0)}`, `${num(dev.movimientos || 0)} mov.`],
+          ['Cantidad devuelta', num(dev.cantIng || 0), `${num(dev.articulos || 0)} artículos`],
+        ],
+        {
+          totales: ['TOTAL DEVUELTO', `$ ${money(dev.ingresos || 0)}`, `${num(dev.movimientos || 0)} mov.`],
+        }
+      )
+    );
+    if (dev.top && dev.top.length) {
+      cuerpo.push(
+        tabla(
+          [
+            { titulo: 'Artículo', ancho: 16, size: 17 },
+            { titulo: 'Descripción', ancho: 45, size: 17 },
+            { titulo: 'Un.', ancho: 8, size: 17 },
+            { titulo: 'Cantidad', ancho: 13, size: 17, align: AlignmentType.RIGHT },
+            { titulo: 'Monto total', ancho: 18, size: 17, align: AlignmentType.RIGHT },
+          ],
+          dev.top.map((x) => [x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`]),
+          {
+            totales: filaTotales([
+              '',
+              '',
+              num(dev.top.reduce((a, b) => a + b.cantidad, 0)),
+              `$ ${money0(dev.top.reduce((a, b) => a + b.monto, 0))}`,
+            ]),
+          }
+        )
+      );
+    }
+  }
+
+  cuerpo.push(h2('3.8. Unidades de medida involucradas'));
   cuerpo.push(
     tabla(
       [

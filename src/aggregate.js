@@ -99,6 +99,10 @@ export function serieMensual(movs, desde, hasta) {
       y, m, key: claveDe(y, m),
       etiqueta: `${MESES_CORTO[m]} ${String(y).slice(2)}`,
       ingreso: 0, egreso: 0, movs: 0,
+      // tres corrientes separadas: nunca se suman entre sí
+      parana: 0,     // recepciones desde el Almacén Central de Paraná
+      devolucion: 0, // devoluciones de materiales al almacén
+      propio: 0,     // ingresos propios del almacén (sin Paraná y sin devoluciones)
     });
     m++;
     if (m > 11) { m = 0; y++; }
@@ -107,7 +111,12 @@ export function serieMensual(movs, desde, hasta) {
   for (const r of movs) {
     const o = idx.get(keyMes(r));
     if (!o) continue;
-    if (r.total >= 0) o.ingreso += r.total; else o.egreso += Math.abs(r.total);
+    if (r.total >= 0) {
+      o.ingreso += r.total;
+      if (esRecepcionParana(r)) o.parana += r.total;
+      else if (esDevolucion(r)) o.devolucion += r.total;
+      else o.propio += r.total; // ingreso propio del almacén
+    } else o.egreso += Math.abs(r.total);
     o.movs++;
   }
   for (const o of out) o.saldo = o.ingreso - o.egreso;
@@ -144,6 +153,15 @@ const TIPO_TRANSITO = [
 export function esRecepcionParana(r) {
   const t = norm(r.tipo || '');
   return TIPO_TRANSITO.some((k) => t.includes(k));
+}
+
+// Devoluciones de materiales al almacén: son ingresos, pero no son recepciones
+// desde el Almacén Central de Paraná; se informan como corriente propia.
+const TIPO_DEVOLUCION = ['devolucion', 'devoluciones'];
+export function esDevolucion(r) {
+  if (esRecepcionParana(r)) return false;
+  const t = norm(r.tipo || '');
+  return TIPO_DEVOLUCION.some((k) => t.includes(k));
 }
 
 // Ubicación geográfica depurada: los movimientos sin ubicación (recepciones
@@ -186,10 +204,17 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
 
   // --- corrientes separadas: recepción desde Paraná y movimientos del almacén
   const movsParana = movs.filter(esRecepcionParana);
-  const movsAlmacen = movs.filter((r) => !esRecepcionParana(r));
+  const movsDevolucion = movs.filter(esDevolucion);
+  // movimientos propios del almacén: sin el tránsito de Paraná y sin devoluciones
+  const movsPropios = movs.filter((r) => !esRecepcionParana(r) && !esDevolucion(r));
+  const movsAlmacen = movsPropios; // nombre histórico (ranking y gráficos del almacén)
   const resumenParana = totales(movsParana);
+  const resumenDevolucion = totales(movsDevolucion);
+  const resumenPropio = totales(movsPropios);
   const topParana = topArticulos(movsParana, 'monto', 30);
+  const topDevolucion = topArticulos(movsDevolucion, 'monto', 10);
   const porTipoParana = agrupar(movsParana, etiquetaTipo);
+  const porTipoDevolucion = agrupar(movsDevolucion, etiquetaTipo);
   // Los gráficos de tipo de transacción van separados en dos donas: los
   // movimientos propios del almacén y las recepciones desde Paraná.
   const porTipoAlmacen = agrupar(movsAlmacen, etiquetaTipo);
@@ -216,6 +241,14 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
     topMonto, topCant,
     // para los gráficos: los 5 materiales de mayor monto
     topMontoGrafico: topMonto.slice(0, 5),
+    // devoluciones de materiales al almacén (corriente propia)
+    devolucion: {
+      ...resumenDevolucion,
+      porTipo: porTipoDevolucion,
+      top: topDevolucion,
+    },
+    // movimientos propios del almacén (sin Paraná y sin devoluciones)
+    propio: { ...resumenPropio },
     // recepción de materiales desde el Almacén Central de Paraná
     parana: {
       ...resumenParana,
@@ -223,6 +256,11 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
       top: topParana,
       topGrafico: topParana.slice(0, 5),
       totalMovs: movsAlmacen.length,
+      // participación calculada sólo sobre las recepciones, nunca sobre las devoluciones
+      participacion: resumenParana.ingresos + resumenPropio.ingresos > 0
+        ? (resumenParana.ingresos / (resumenParana.ingresos + resumenPropio.ingresos)) * 100
+        : 0,
+      ingresosPropios: resumenPropio.ingresos,
     },
     promedioMes,
     mesesConDatos: mesesConDatos.length,
@@ -256,15 +294,24 @@ export function comentariosAuto(r, base) {
     );
   }
 
-  if (r.porTipo.length) {
-    const t1 = r.porTipo[0];
-    const egrTotal = r.porTipo.filter((x) => x.egreso > x.ingreso).sort((a, b) => b.egreso - a.egreso)[0];
+  if (r.porTipoAlmacen && r.porTipoAlmacen.length) {
+    const t1 = r.porTipoAlmacen[0];
+    const egrTotal = r.porTipoAlmacen.filter((x) => x.egreso > x.ingreso).sort((a, b) => b.egreso - a.egreso)[0];
     c.push(
-      `El tipo de transacción con mayor volumen fue "${t1.nombre}" ` +
-      `(${money0(t1.ingreso + t1.egreso)}).` +
+      `Entre los movimientos propios del almacén, el tipo de transacción de mayor volumen fue ` +
+      `"${t1.nombre}" (${money0(t1.ingreso + t1.egreso)}).` +
       (egrTotal && egrTotal !== t1
         ? ` El principal consumo corresponde a "${egrTotal.nombre}" por $ ${money0(egrTotal.egreso)}.`
         : '')
+    );
+  }
+
+  if (r.devolucion && r.devolucion.movimientos) {
+    const d = r.devolucion;
+    c.push(
+      `Se registraron ${num(d.movimientos)} devoluciones de materiales al almacén por ` +
+      `$ ${money0(d.ingresos)} ("Devolucion Gasto"): son ingresos que vuelven de las áreas y ` +
+      'se informan aparte de las recepciones desde Paraná.'
     );
   }
 
@@ -273,8 +320,9 @@ export function comentariosAuto(r, base) {
     c.push(
       `Los ingresos incluyen $ ${money0(p.ingresos)} correspondientes a ${num(p.movimientos)} recepciones ` +
       'desde el Almacén Central de Paraná ("Rcpción Trnsto Slctud Interna" y "Recepción en Tránsito"), ' +
-      `equivalentes al ${r.ingresos ? ((p.ingresos / r.ingresos) * 100).toFixed(1) : '0'}% de los ingresos. ` +
-      'Ese tránsito se informa por separado y no forma parte del ranking de materiales movilizados.'
+      `equivalentes al ${(p.participacion || 0).toFixed(1)}% de las recepciones del período ` +
+      '(la participación no incluye las devoluciones). Ese tránsito se informa por separado y no ' +
+      'forma parte del ranking de materiales movilizados.'
     );
   }
 

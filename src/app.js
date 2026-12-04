@@ -118,7 +118,8 @@ function actualizarMeses() {
 function renderKpis(r) {
   return `
   <div class="kpis">
-    <div class="kpi"><div class="l">Ingresos</div><div class="v">$ ${money0(r.ingresos)}</div></div>
+    <div class="kpi"><div class="l">Desde Paraná</div><div class="v">$ ${money0(r.parana.ingresos)}</div></div>
+    <div class="kpi gris"><div class="l">Devoluciones</div><div class="v">$ ${money0(r.devolucion.ingresos)}</div></div>
     <div class="kpi n"><div class="l">Egresos</div><div class="v">$ ${money0(r.egresos)}</div></div>
     <div class="kpi ${r.saldo >= 0 ? 'g' : 'n'}"><div class="l">Saldo del período</div><div class="v">$ ${money0(r.saldo)}</div></div>
     <div class="kpi gris"><div class="l">Movimientos</div><div class="v">${num(r.movimientos)}</div></div>
@@ -139,7 +140,9 @@ function renderPreview(r, charts) {
   const op = estado;
   const mesRows = r.serieMensual.filter((d) => d.movs > 0).map((d) => [
     d.etiqueta.replace(/^(\w)/, (m) => m.toUpperCase()),
-    `$ ${money0(d.ingreso)}`,
+    `$ ${money0(d.parana)}`,
+    `$ ${money0(d.devolucion)}`,
+    `$ ${money0(d.propio)}`,
     `$ ${money0(d.egreso)}`,
     `$ ${money0(d.ingreso - d.egreso)}`,
     num(d.movs),
@@ -158,10 +161,12 @@ function renderPreview(r, charts) {
     <h3 style="font-size:14px;color:var(--azul-osc);margin:20px 0 0">Movimiento mensual</h3>
     ${tablaHtml(
       [
-        { t: 'Mes' }, { t: 'Ingresos', r: 1 }, { t: 'Egresos', r: 1 }, { t: 'Saldo', r: 1 }, { t: 'Mov.', r: 1 },
+        { t: 'Mes' }, { t: 'Desde Paraná', r: 1 }, { t: 'Devoluciones', r: 1 },
+        { t: 'Ingresos propios', r: 1 }, { t: 'Egresos', r: 1 }, { t: 'Saldo', r: 1 }, { t: 'Mov.', r: 1 },
       ],
       mesRows,
-      ['TOTAL', `$ ${money0(r.ingresos)}`, `$ ${money0(r.egresos)}`, `$ ${money0(r.saldo)}`, num(r.movimientos)]
+      ['TOTAL', `$ ${money0(r.parana.ingresos)}`, `$ ${money0(r.devolucion.ingresos)}`,
+       `$ ${money0(r.propio.ingresos)}`, `$ ${money0(r.egresos)}`, `$ ${money0(r.saldo)}`, num(r.movimientos)]
     )}
     <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Por tipo de transacción</h3>
     ${tablaHtml(
@@ -187,6 +192,17 @@ function renderPreview(r, charts) {
 `
         : `<h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Recepción desde el Almacén Central de Paraná</h3>
     <p style="font-size:13px;color:#5b6b7b;margin:6px 0 0;font-style:italic">En este período no se registraron recepciones desde el Almacén Central de Paraná: todos los movimientos listados son propios del almacén.</p>`
+    }
+    ${
+      r.devolucion.movimientos
+        ? `<h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Devoluciones de materiales al almacén</h3>
+    <p style="font-size:13px;color:#5b6b7b;margin:6px 0 0">Materiales que vuelven de las áreas (“Devolucion Gasto”). No son recepciones del Almacén Central de Paraná: se muestran por separado.</p>
+    <div class="kpis" style="margin-top:10px">
+      <div class="kpi gris"><div class="l">Devuelto</div><div class="v">$ ${money0(r.devolucion.ingresos)}</div></div>
+      <div class="kpi gris"><div class="l">Movimientos</div><div class="v">${num(r.devolucion.movimientos)}</div></div>
+      <div class="kpi gris"><div class="l">Artículos</div><div class="v">${num(r.devolucion.articulos)}</div></div>
+    </div>`
+        : ''
     }
     <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Por centro de costo</h3>
     ${tablaHtml(
