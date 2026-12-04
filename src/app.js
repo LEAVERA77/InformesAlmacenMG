@@ -167,15 +167,35 @@ function renderPreview(r, charts) {
       [{ t: 'Tipo' }, { t: 'Ingresos', r: 1 }, { t: 'Egresos', r: 1 }, { t: 'Mov.', r: 1 }],
       r.porTipo.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
     )}
+    ${
+      r.parana.movimientos
+        ? `<h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Recepción desde el Almacén Central de Paraná</h3>
+    <p style="font-size:13px;color:#5b6b7b;margin:6px 0 0">Materiales ingresados al Almacén María Grande por “Rcpción Trnsto Slctud Interna” y “Recepción en Tránsito”. Se muestran aparte del consumo del almacén.</p>
+    <div class="kpis" style="margin-top:10px">
+      <div class="kpi"><div class="l">Ingresado desde Paraná</div><div class="v">$ ${money0(r.parana.ingresos)}</div></div>
+      <div class="kpi gris"><div class="l">Movimientos</div><div class="v">${num(r.parana.movimientos)}</div></div>
+      <div class="kpi gris"><div class="l">Artículos</div><div class="v">${num(r.parana.articulos)}</div></div>
+      <div class="kpi gris"><div class="l">% de los ingresos</div><div class="v">${r.ingresos ? ((r.parana.ingresos / r.ingresos) * 100).toFixed(1) : '0'}%</div></div>
+    </div>
+    <div class="chartbox">${charts.parana}</div>
+    <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Materiales recibidos desde Paraná (por monto)</h3>
+    ${tablaHtml(
+      [{ t: '#' }, { t: 'Artículo' }, { t: 'Descripción' }, { t: 'Un.' }, { t: 'Cantidad', r: 1 }, { t: 'Monto', r: 1 }],
+      r.parana.top.map((x, i) => [String(i + 1), x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`])
+    )}
+`
+        : `<h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Recepción desde el Almacén Central de Paraná</h3>
+    <p style="font-size:13px;color:#5b6b7b;margin:6px 0 0;font-style:italic">En este período no se registraron recepciones desde el Almacén Central de Paraná: todos los movimientos listados son propios del almacén.</p>`
+    }
     <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Por centro de costo</h3>
     ${tablaHtml(
       [{ t: 'Centro de costo' }, { t: 'Ingresos', r: 1 }, { t: 'Egresos', r: 1 }, { t: 'Mov.', r: 1 }],
       r.porCentro.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
     )}
-    <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Top artículos por monto</h3>
+    <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Ranking de materiales movilizados del almacén (sin Paraná, por monto)</h3>
     ${tablaHtml(
-      [{ t: 'Artículo' }, { t: 'Descripción' }, { t: 'Un.' }, { t: 'Cantidad', r: 1 }, { t: 'Monto', r: 1 }],
-      r.topMonto.map((x) => [x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`])
+      [{ t: '#' }, { t: 'Artículo' }, { t: 'Descripción' }, { t: 'Un.' }, { t: 'Cantidad', r: 1 }, { t: 'Monto', r: 1 }],
+      r.topMonto.map((x, i) => [String(i + 1), x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`])
     )}
     <h3 style="font-size:14px;color:var(--azul-osc);margin:22px 0 0">Conclusiones automáticas</h3>
     <ul class="notes">${r.comentarios.map((c) => `<li>${c}</li>`).join('')}</ul>
@@ -228,11 +248,17 @@ async function generar() {
         .sort((a, b) => b.monto - a.monto), {
         tituloTxt: 'Egresos por centro de costo', sub: 'Sólo consumos del período',
       }),
+      parana: chartBarrasHoriz(r.parana.topGrafico, {
+        tituloTxt: 'Top 5 materiales recibidos desde Paraná',
+        sub: 'Ingresos al almacén desde el Almacén Central de Paraná (por monto)',
+      }),
       topMonto: chartBarrasHoriz(r.topMontoGrafico, {
-        tituloTxt: 'Top 5 artículos por monto movilizado', sub: 'Valor absoluto de ingresos y egresos (de mayor a menor)',
+        tituloTxt: 'Top 5 materiales del almacén por monto',
+        sub: 'Sin las recepciones desde Paraná (de mayor a menor)',
       }),
       topCant: chartBarrasHoriz(r.topMontoGrafico, {
-        tituloTxt: 'Top 5 artículos: monto y cantidad', sub: 'Mismo ranking por monto, con la cantidad movida',
+        tituloTxt: 'Top 5 materiales del almacén: cantidad movida',
+        sub: 'Mismos materiales del ranking por monto',
         campo: 'cantidad', unidad: 'u',
       }),
     };
@@ -314,7 +340,7 @@ async function descargarDocx() {
         incluirDetalle: $('anexo').checked,
         // detalle ordenado por importe (de mayor a menor) y limitado a 30 filas
         detalle: [...estado.movsPeriodo].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)),
-        limiteDetalle: 30,
+        limiteDetalle: 20,
       },
     });
     const nombre = `Informe Almacen ${estado.sel.tipo} - ${estado.resumen.periodo}.docx`;

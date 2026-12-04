@@ -20,21 +20,45 @@ for page in d:
         tot = float(nums[-1][4].replace('.', '').replace(',', '.'))
         cant = float(nums[0][4].replace('.', '').replace(',', '.'))
         mm = fes[0].split('-')[1]
-        tipo = ' '.join(w[4] for w in ws if 653 < w[0] < 731) or ('Recepción/ingreso' if tot >= 0 else 'Salida/egreso')
+        # columnas "Ubicación" y "Tipo de movimiento" comparten franja: la ubicación
+        # es el token que empieza con el código de 4 dígitos y hay que descartarlo.
+        tw = [w[4] for w in ws if w[0] >= 617 and not re.match(r'^\d{4}-', w[4])]
+        tipo = ' '.join(tw).replace('Almacén María', '').strip() or ('Recepción/ingreso' if tot >= 0 else 'Salida/egreso')
         regs.append({'m': mm, 'art': ws[0][4], 'tot': round(tot, 2), 'cant': cant, 'tipo': tipo})
+
+TRANSITO = ('rcpcion trnsto', 'recepcion trnsto', 'trnsto slctud', 'recepcion en transito', 'rcpcion en transito')
+def es_transito(r):
+    import unicodedata
+    t = ''.join(c for c in unicodedata.normalize('NFD', r['tipo'].lower()) if unicodedata.category(c) != 'Mn')
+    return any(k in t for k in TRANSITO)
 
 def agg(rs):
     ing = sum(r['tot'] for r in rs if r['tot'] >= 0)
     egr = sum(-r['tot'] for r in rs if r['tot'] < 0)
+    # ranking del almacén: excluye los ingresos por tránsito desde Paraná
+    almacen = [r for r in rs if not es_transito(r)]
     art_monto = collections.defaultdict(float)
-    for r in rs:
+    for r in almacen:
         art_monto[r['art']] += abs(r['tot'])
     top = sorted(art_monto.items(), key=lambda x: -x[1])[:5]
     maxdet = sorted(((abs(r['tot']), r['art'], r['tot']) for r in rs), reverse=True)[:3]
+    # sección Paraná
+    transito = [r for r in rs if es_transito(r)]
+    par_ing = sum(r['tot'] for r in transito if r['tot'] >= 0)
+    art_par = collections.defaultdict(float)
+    for r in transito:
+        art_par[r['art']] += abs(r['tot'])
+    top_par = sorted(art_par.items(), key=lambda x: -x[1])[:5]
     return {
         'ing': round(ing, 2), 'egr': round(egr, 2), 'saldo': round(ing - egr, 2),
         'mov': len(rs), 'arts': len({r['art'] for r in rs}),
         'top': top, 'maxdet': maxdet,
+        'parana': {
+            'mov': len(transito), 'ing': round(par_ing, 2),
+            'arts': len({r['art'] for r in transito}),
+            'top': top_par,
+            'almacen_mov': len(almacen),
+        },
     }
 
 bym = collections.defaultdict(list)

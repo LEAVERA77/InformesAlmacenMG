@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { extractMovimientos } from '../src/extract.js';
-import { construirResumen, rangoDePeriodo, etiquetaPeriodo, comentariosAuto, money0, num } from '../src/aggregate.js';
+import { construirResumen, rangoDePeriodo, etiquetaPeriodo, comentariosAuto, filtrar, money0, num } from '../src/aggregate.js';
 import { chartSerieMensual, chartTorta, chartBarrasHoriz, chartSaldoAcumulado } from '../src/charts.js';
 
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -43,15 +43,13 @@ const anios = [...new Set(movimientos.map((m) => m.fecha.y))].sort();
 console.log('\naños:', anios.join(', '));
 
 for (const p of [
-  { tipo: 'mensual', anio: 2026, mes: 11, trim: 4 },
-  { tipo: 'trimestral', anio: 2026, mes: 11, trim: 4 },
-  { tipo: 'anual', anio: 2026, mes: 11, trim: 4 },
+  { tipo: 'mensual', anio: 2026, mes: 10, trim: 4 },   // 'mes' es índice 0..11 (10 = noviembre)
+  { tipo: 'trimestral', anio: 2026, mes: 10, trim: 4 },
+  { tipo: 'anual', anio: 2026, mes: 10, trim: 4 },
 ]) {
   const { desde, hasta } = rangoDePeriodo(p.tipo, p.anio, p.trim, p.mes);
-  const movs = movimientos.filter((m) => {
-    const k = m.fecha.y * 100 + m.fecha.m;
-    return k >= desde && k <= hasta;
-  });
+  // se usa la misma función de filtrado de la app (clave AAAAMM con mes 1..12)
+  const movs = filtrar(movimientos, { desde, hasta });
   const r = construirResumen(movs, { desde, hasta, periodo: etiquetaPeriodo(p.tipo, p.anio, p.trim, p.mes) });
   const base = construirResumen(movimientos, { desde: 202601, hasta: 202612, periodo: 'Año 2026' });
   r.comentarios = comentariosAuto(r, base);

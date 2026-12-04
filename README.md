@@ -51,11 +51,22 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
      código del artículo y valor al final de cada barra).
   6. Los mismos 5 materiales con su cantidad movida.
 - Detalle por período: movimiento mensual, tipo de transacción, centro de costo, ubicación
-  geográfica, **ranking de los 30 materiales de mayor monto total** y unidades de medida.
-  **Todas las tablas incluyen su fila de totales** (ingresos, egresos, cantidad y movimientos
-  según corresponda).
-- Anexo opcional con los **30 movimientos de mayor importe** del período, ordenados por Total
-  de mayor a menor.
+  geográfica, recepción desde Paraná, **ranking de los 30 materiales de mayor monto total**
+  del almacén y unidades de medida. **Todas las tablas incluyen su fila de totales**
+  (ingresos, egresos, cantidad y movimientos según corresponda).
+- **3.5. Recepción de materiales desde el Almacén Central de Paraná** (sección aparte): los
+  movimientos “Rcpción Trnsto Slctud Interna” y “Recepción en Tránsito” son ingresos desde el
+  Almacén Central de Paraná y se informan por separado para no distorsionar el análisis de
+  consumo. La sección trae indicadores (importe, cantidad, participación en los ingresos,
+  movimientos propios del almacén), su propio gráfico top 5 y la tabla de materiales recibidos.
+- **3.6. Ranking de materiales movilizados del almacén** (30 materiales, por monto total):
+  excluye el tránsito desde Paraná, porque esos materiales no se consumen en la zona.
+- **3.4. Movimiento por ubicación geográfica**: las áreas 1551-María Grande, 1554-Santa Elena,
+  1555-Bovril, 1552-Viale y 1553-Hernandarias; las recepciones de Paraná (que no tienen área
+  asignada, código `0000-No Aplicable`) se muestran como *Sin ubicación (recepción desde Paraná)*
+  y se detallan en el punto 3.5.
+- Anexo opcional con los **20 movimientos de mayor importe** del período, ordenados por Total
+  de mayor a menor (entra completo en una página).
 - Encabezado en todas las páginas: **Almacén María Grande - ENERSA - (mes / trimestre / año)**.
 - Pie de página con numeración: **Página X de Y**.
 
@@ -117,7 +128,9 @@ El sitio es un único archivo: `index.html` en la raíz del repositorio.
 npm test          # extrae el PDF de examples/ y valida totales, gráficos y agregaciones
 node test/check-meses.mjs   # compara mes por mes, trimestres y año contra un cálculo independiente
 node test/e2e-auditoria.mjs # genera el DOCX de los 17 períodos y audita sus valores contra
-                            # una referencia calculada con otro parser (test/referencia.py)
+                            # una referencia calculada con otro parser (test/referencia.py);
+                            # controla rankings (almacén y Paraná), anexo y totales
+node test/gen-ejemplos.mjs  # regenera los tres informes de examples/ (mensual, trimestral, anual)
 npm run e2e # abre index.html en un navegador real, sube el PDF y genera el DOCX
 ```
 

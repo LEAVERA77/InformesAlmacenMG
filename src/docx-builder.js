@@ -41,30 +41,33 @@ const p = (text, opts = {}) =>
     ],
   });
 
-const h1 = (text) =>
+const h1 = (text, opts = {}) =>
   new Paragraph({
     keepNext: true, // el título no queda solo al pie de la página
+    pageBreakBefore: !!opts.salto,
     spacing: { before: 260, after: 120 },
     border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: AZUL } },
     children: [new TextRun({ text, bold: true, size: 28, color: AZUL, font: FUENTE })],
   });
 
-const h2 = (text) =>
+const h2 = (text, opts = {}) =>
   new Paragraph({
     keepNext: true, // el título viaja junto con el gráfico o la tabla que sigue
+    pageBreakBefore: !!opts.salto,
     spacing: { before: 200, after: 80 },
     children: [new TextRun({ text, bold: true, size: 23, color: '12365B', font: FUENTE })],
   });
 
-function celda(text, { bold, align, fondo, color, size = 19, ancho, margen = 90 } = {}) {
+function celda(text, { bold, align, fondo, color, size = 19, ancho, margen = 90, margenV = 60, keepNext } = {}) {
   return new TableCell({
     width: ancho ? { size: tw(ancho), type: WidthType.DXA } : undefined,
     shading: fondo ? { type: ShadingType.CLEAR, fill: fondo, color: 'auto' } : undefined,
     verticalAlign: VerticalAlign.CENTER,
-    margins: { top: 60, bottom: 60, left: margen, right: margen },
+    margins: { top: margenV, bottom: margenV, left: margen, right: margen },
     children: [
       new Paragraph({
         alignment: align,
+        keepNext: !!keepNext,
         spacing: { before: 0, after: 0 },
         children: [new TextRun({ text: String(text ?? ''), bold, size, color: color ?? '222222', font: FUENTE })],
       }),
@@ -73,20 +76,32 @@ function celda(text, { bold, align, fondo, color, size = 19, ancho, margen = 90 
 }
 
 // tabla genérica: columnas = [{ titulo, ancho, align }]
-function tabla(columnas, filas, { totales = null } = {}) {
+function tabla(columnas, filas, { totales = null, compacto = null, junta = null } = {}) {
+  // tablas largas (rankings de 30 filas): filas más bajas para que entren en una página
+  const compact = compacto == null ? filas.length >= 18 : compacto;
+  // tablas cortas: no se parten entre dos páginas (cada fila "arrastra" la siguiente)
+  const juntas = junta == null ? filas.length + (totales ? 1 : 0) <= 14 : junta;
   const head = new TableRow({
     tableHeader: true,
+    cantSplit: true,
     children: columnas.map((c) =>
       celda(c.titulo, { bold: true, color: 'FFFFFF', fondo: AZUL, align: c.align ?? AlignmentType.LEFT, ancho: c.ancho })
     ),
   });
   const rows = filas.map((f, i) =>
     new TableRow({
+      // las filas no se cortan al medio y arrastran consigo la fila siguiente
+      // (evita que el ranking siga en la hoja siguiente suelto, sin encabezado)
+      cantSplit: true,
       children: columnas.map((c, j) =>
         celda(f[j], {
           align: c.align ?? AlignmentType.LEFT,
           fondo: i % 2 ? 'F6F9FC' : undefined,
           ancho: c.ancho,
+          margenV: compact ? 25 : 60,
+          size: c.size,
+          margen: c.margen,
+          keepNext: juntas && i < filas.length - 1,
         })
       ),
     })
@@ -94,9 +109,11 @@ function tabla(columnas, filas, { totales = null } = {}) {
   if (totales) {
     rows.push(
       new TableRow({
+        cantSplit: true,
         children: columnas.map((c, j) =>
           celda(totales[j], {
             bold: true,
+            keepNext: false,
             align: c.align ?? AlignmentType.LEFT,
             fondo: AZUL_CLARO,
             ancho: c.ancho,
@@ -291,8 +308,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
   }
 
   // ---- gráficos ----------------------------------------------------------
-  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-  cuerpo.push(h1('2. Análisis gráfico'));
+  cuerpo.push(h1('2. Análisis gráfico', { salto: true }));
   if (charts.serie) {
     cuerpo.push(h2('2.1. Evolución mensual'));
     cuerpo.push(imagen(charts.serie));
@@ -302,8 +318,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
     cuerpo.push(imagen(charts.saldo, { maxAnchoCm: 16.5 }));
   }
   if (charts.tipo) {
-    cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-    cuerpo.push(h2('2.3. Distribución por tipo de transacción'));
+    cuerpo.push(h2('2.3. Distribución por tipo de transacción', { salto: true }));
     cuerpo.push(imagen(charts.tipo));
   }
   if (charts.centro) {
@@ -311,17 +326,16 @@ export async function construirDocx({ resumen, charts, opciones }) {
     cuerpo.push(imagen(charts.centro));
   }
   if (charts.topMonto) {
-    cuerpo.push(h2('2.5. Artículos de mayor impacto económico (top 5 por monto)'));
+    cuerpo.push(h2('2.5. Materiales de mayor impacto económico (top 5 por monto)'));
     cuerpo.push(imagen(charts.topMonto));
   }
   if (charts.topCant) {
-    cuerpo.push(h2('2.6. Materiales con mayor cantidad movida (top 5) '));
+    cuerpo.push(h2('2.6. Materiales con mayor cantidad movida (top 5)'));
     cuerpo.push(imagen(charts.topCant));
   }
 
   // ---- tablas ------------------------------------------------------------
-  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-  cuerpo.push(h1('3. Detalle por período'));
+  cuerpo.push(h1('3. Detalle por período', { salto: true }));
 
   cuerpo.push(h2('3.1. Movimiento mensual'));
   // sólo los meses con movimientos: en un informe mensual o trimestral no
@@ -371,8 +385,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
     )
   );
 
-  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-  cuerpo.push(h2('3.3. Movimiento por centro de costo'));
+  cuerpo.push(h2('3.3. Movimiento por centro de costo', { salto: true }));
   cuerpo.push(
     tabla(
       [
@@ -387,6 +400,13 @@ export async function construirDocx({ resumen, charts, opciones }) {
   );
 
   cuerpo.push(h2('3.4. Movimiento por ubicación geográfica'));
+  cuerpo.push(
+    p(
+      'Se detalla el destino de los materiales por área. Las recepciones provenientes del Almacén ' +
+      'Central de Paraná no tienen área asignada: se muestran por separado en el punto 3.5.',
+      { size: 17, italics: true, color: GRIS, after: 120 }
+    )
+  );
   cuerpo.push(
     tabla(
       [
@@ -406,8 +426,97 @@ export async function construirDocx({ resumen, charts, opciones }) {
     )
   );
 
-  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-  cuerpo.push(h2('3.5. Ranking de materiales por monto total movilizado'));
+  // ---- 3.5 recepción desde Paraná ---------------------------------------
+  // (sin salto de página: los saltos se insertan recién al armar el documento,
+  //  así no quedan páginas en blanco cuando la sección entra en la anterior)
+  const par = r.parana || { movimientos: 0 };
+  cuerpo.push(h2('3.5. Recepción de materiales desde el Almacén Central de Paraná'));
+  cuerpo.push(
+    p(
+      'Comprende los movimientos registrados como “Rcpción Trnsto Slctud Interna” y ' +
+      '“Recepción en Tránsito”: son los materiales que ingresan al Almacén María Grande ' +
+      'provenientes del Almacén Central de Paraná. Se informan por separado para no ' +
+      'distorsionar el análisis de consumo y de materiales movilizados del almacén.',
+      { size: 17, italics: true, color: GRIS, after: 140 }
+    )
+  );
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Indicador', ancho: 52 },
+        { titulo: 'Valor', ancho: 26, align: AlignmentType.RIGHT },
+        { titulo: 'Detalle', ancho: 22, align: AlignmentType.RIGHT },
+      ],
+      [
+        ['Materiales recibidos desde Paraná (ingresos)', `$ ${money(par.ingresos || 0)}`, `${num(par.movimientos || 0)} mov.`],
+        ['Cantidad total recibida', num(par.cantIng || 0), `${num(par.articulos || 0)} artículos`],
+        [
+          'Participación en el total de ingresos',
+          `${r.ingresos ? (((par.ingresos || 0) / r.ingresos) * 100).toFixed(1) : '0'}%`,
+          `de $ ${money0(r.ingresos)}`,
+        ],
+        [
+          'Movimientos propios del almacén',
+          `${num(par.totalMovs || Math.max(0, r.movimientos - (par.movimientos || 0)))} mov.`,
+          'excluye el tránsito de Paraná',
+        ],
+      ],
+      {
+        totales: [
+          'TOTAL INGRESADO DESDE PARANÁ',
+          `$ ${money(par.ingresos || 0)}`,
+          `${num(par.movimientos || 0)} mov.`,
+        ],
+      }
+    )
+  );
+  const sinParana = (par.movimientos || 0) === 0;
+  if (sinParana) {
+    cuerpo.push(
+      p(
+        'En el período seleccionado no se registraron recepciones provenientes del Almacén ' +
+          'Central de Paraná, por lo que el total movilizado corresponde íntegramente a ' +
+          'movimientos propios del almacén.',
+        { size: 18, bold: true, color: AZUL, after: 200 }
+      )
+    );
+  }
+  if (charts.parana) cuerpo.push(imagen(charts.parana, { maxAnchoCm: 16.5 }));
+  if (!sinParana && par.top && par.top.length) {
+    cuerpo.push(h2('Materiales recibidos desde Paraná (por monto)'));
+    cuerpo.push(
+      tabla(
+        [
+          { titulo: '#', ancho: 6, size: 17 },
+          { titulo: 'Artículo', ancho: 15, size: 17 },
+          { titulo: 'Descripción', ancho: 40, size: 17 },
+          { titulo: 'Un.', ancho: 7, size: 17 },
+          { titulo: 'Cantidad', ancho: 13, size: 17, align: AlignmentType.RIGHT },
+          { titulo: 'Monto total', ancho: 19, size: 17, align: AlignmentType.RIGHT },
+        ],
+        par.top.map((x, i) => [
+          String(i + 1), x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`,
+        ]),
+        {
+          totales: [
+            '', 'TOTAL', `Top ${par.top.length} materiales`, '',
+            num(par.top.reduce((a, b) => a + b.cantidad, 0)),
+            `$ ${money0(par.top.reduce((a, b) => a + b.monto, 0))}`,
+          ],
+        }
+      )
+    );
+  }
+
+  cuerpo.push(h2('3.6. Ranking de materiales movilizados del almacén por monto total', { salto: true }));
+  cuerpo.push(
+    p(
+      'No incluye las recepciones desde el Almacén Central de Paraná (ver punto 3.5). ' +
+      'Ordenado por monto total de mayor a menor.',
+      { size: 17, italics: true, color: GRIS, after: 120 }
+    )
+  );
+
   cuerpo.push(
     tabla(
       [
@@ -429,8 +538,8 @@ export async function construirDocx({ resumen, charts, opciones }) {
       {
         totales: [
           '',
-          `TOTAL TOP ${r.topMonto.length}`,
-          '',
+          'TOTAL',
+          `Top ${r.topMonto.length} materiales`,
           '',
           num(r.topMonto.reduce((a, b) => a + b.cantidad, 0)),
           `$ ${money0(r.topMonto.reduce((a, b) => a + b.monto, 0))}`,
@@ -439,7 +548,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
     )
   );
 
-  cuerpo.push(h2('3.6. Unidades de medida involucradas'));
+  cuerpo.push(h2('3.7. Unidades de medida involucradas'));
   cuerpo.push(
     tabla(
       [
@@ -449,6 +558,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
       ],
       r.porUnidad.map((x) => [x.nombre, num(x.cantidad), num(x.movs)]),
       {
+        compacto: true,
         totales: filaTotales([
           num(r.porUnidad.reduce((a, b) => a + b.cantidad, 0)),
           num(r.porUnidad.reduce((a, b) => a + b.movs, 0)),
@@ -459,13 +569,14 @@ export async function construirDocx({ resumen, charts, opciones }) {
 
   // ---- anexo -------------------------------------------------------------
   if (incluirDetalle && detalle && detalle.length) {
-    const filas = limiteDetalle > 0 ? detalle.slice(0, limiteDetalle) : detalle;
-    cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-    cuerpo.push(h1('4. Anexo – Detalle de movimientos'));
+    const tope = limiteDetalle > 0 ? Math.min(limiteDetalle, 20) : 0;
+    const filas = tope > 0 ? detalle.slice(0, tope) : detalle;
+    cuerpo.push(h1('4. Anexo – Detalle de movimientos', { salto: true }));
     cuerpo.push(
       p(
-        `Se listan los ${num(filas.length)} movimientos de mayor importe del período (de ${num(detalle.length)} totales), ` +
-        'ordenados por Total de mayor a menor. Los importes negativos corresponden a egresos del almacén.',
+        `Se listan los ${num(filas.length)} movimientos de mayor importe del período ` +
+        `(de ${num(detalle.length)} totales), ordenados por Total de mayor a menor. ` +
+        'Los importes negativos corresponden a egresos del almacén.',
         { size: 17, italics: true, color: GRIS, after: 140 }
       )
     );

@@ -132,6 +132,30 @@ export function topArticulos(movs, campo, n = 10) {
   return arr.slice(0, n);
 }
 
+// Los materiales que llegan al Almacén María Grande desde el Almacén Central de
+// Paraná se registran como "Rcpción Trnsto Slctud Interna" o "Recepción en
+// Tránsito" (según el PDF) y vienen con ubicación "0000-No Aplicable". No son
+// consumo de ninguna área: se informan por separado.
+const TIPO_TRANSITO = [
+  'rcpcion trnsto', 'recepcion trnsto', 'trnsto slctud interna',
+  'recepcion en transito', 'rcpcion en transito', 'transito',
+];
+
+export function esRecepcionParana(r) {
+  const t = norm(r.tipo || '');
+  return TIPO_TRANSITO.some((k) => t.includes(k));
+}
+
+// Ubicación geográfica depurada: los movimientos sin ubicación (recepciones
+// desde Paraná) no deben figurar como un área más.
+export function etiquetaUbicacion(r) {
+  const u = (r.ubicacion || '').trim();
+  if (!u || /^0+\s*-?\s*no aplicable/i.test(u) || /^no aplicable/i.test(u)) {
+    return esRecepcionParana(r) ? 'Sin ubicación (recepción desde Paraná)' : 'Sin ubicación asignada';
+  }
+  return u;
+}
+
 // etiqueta de tipo de transacción: si el PDF no la trae se usa el signo
 export function etiquetaTipo(r) {
   if (r.tipo) return r.tipo;
@@ -151,14 +175,28 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
   const t = totales(movs);
   const mes = serieMensual(movs, desde, hasta);
   const porTipo = agrupar(movs, etiquetaTipo);
-  const porCentro = agrupar(movs, (r) => r.centro);
-  const porUbic = agrupar(movs, (r) => r.ubicacion);
+  const porCentro = agrupar(movs, (r) => {
+    const c = (r.centro || '').trim();
+    if (!c || /^0+\s*-?\s*no aplicable/i.test(c) || /^no aplicable/i.test(c)) {
+      return esRecepcionParana(r) ? 'Sin centro de costo (recepción desde Paraná)' : 'Sin centro de costo asignado';
+    }
+    return c;
+  });
+  const porUbic = agrupar(movs, (r) => etiquetaUbicacion(r));
+
+  // --- corrientes separadas: recepción desde Paraná y movimientos del almacén
+  const movsParana = movs.filter(esRecepcionParana);
+  const movsAlmacen = movs.filter((r) => !esRecepcionParana(r));
+  const resumenParana = totales(movsParana);
+  const topParana = topArticulos(movsParana, 'monto', 30);
+  const porTipoParana = agrupar(movsParana, etiquetaTipo);
   const porOrg = agrupar(movs, (r) => r.organizacion);
   const porUnidad = agrupar(movs, (r) => r.unidad);
   const porComprobante = agrupar(movs, (r) => (r.transf || '').slice(0, 2));
-  // los rankings se ordenan siempre por MONTO total movilizado
-  const topMonto = topArticulos(movs, 'monto', 30);
-  const topCant = topArticulos(movs, 'monto', 30);
+  // Ranking de materiales movilizados del almacén: sin las recepciones desde
+  // Paraná (esas se muestran en su propia sección) y ordenado por MONTO.
+  const topMonto = topArticulos(movsAlmacen, 'monto', 30);
+  const topCant = topArticulos(movsAlmacen, 'monto', 30);
   const mesesConDatos = mes.filter((x) => x.movs > 0);
   const promedioMes = mesesConDatos.length
     ? {
@@ -174,6 +212,14 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
     topMonto, topCant,
     // para los gráficos: los 5 materiales de mayor monto
     topMontoGrafico: topMonto.slice(0, 5),
+    // recepción de materiales desde el Almacén Central de Paraná
+    parana: {
+      ...resumenParana,
+      porTipo: porTipoParana,
+      top: topParana,
+      topGrafico: topParana.slice(0, 5),
+      totalMovs: movsAlmacen.length,
+    },
     promedioMes,
     mesesConDatos: mesesConDatos.length,
     rotacion: t.egresos === 0 ? 0 : t.ingresos / t.egresos,
@@ -218,10 +264,20 @@ export function comentariosAuto(r, base) {
     );
   }
 
+  if (r.parana && r.parana.movimientos) {
+    const p = r.parana;
+    c.push(
+      `Los ingresos incluyen $ ${money0(p.ingresos)} correspondientes a ${num(p.movimientos)} recepciones ` +
+      'desde el Almacén Central de Paraná ("Rcpción Trnsto Slctud Interna" y "Recepción en Tránsito"), ' +
+      `equivalentes al ${r.ingresos ? ((p.ingresos / r.ingresos) * 100).toFixed(1) : '0'}% de los ingresos. ` +
+      'Ese tránsito se informa por separado y no forma parte del ranking de materiales movilizados.'
+    );
+  }
+
   if (r.topMonto.length) {
     const t = r.topMonto[0];
     c.push(
-      `El artículo de mayor impacto económico fue ${t.descripcion} (${t.articulo}), ` +
+      `El material de mayor impacto económico del almacén (sin el tránsito de Paraná) fue ${t.descripcion} (${t.articulo}), ` +
       `con $ ${money0(t.monto)} acumulados.`
     );
     const share = r.ingresos + r.egresos > 0 ? (t.monto / (r.ingresos + r.egresos)) * 100 : 0;

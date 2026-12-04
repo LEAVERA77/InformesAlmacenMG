@@ -60,7 +60,7 @@ for (const caso of casos) {
   const destino = `${outDir}/${caso.clave}.docx`;
   fs.renameSync(`${outDir}/${ultimo}`, destino);
   try {
-    const salida = execFileSync('python3', ['/tmp/audit.py', destino, caso.clave, caso.id], { encoding: 'utf8' });
+    const salida = execFileSync('python3', ['test/audit.py', destino, caso.clave, caso.id], { encoding: 'utf8' });
     process.stdout.write(salida);
     if (!salida.includes('OK')) fallas++;
   } catch (e) {
