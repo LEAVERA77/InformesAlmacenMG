@@ -1,0 +1,93 @@
+# Informes Almacén MG
+
+Generador de informes de almacén (mensual, trimestral y anual) en formato **Word (.docx)**, con
+gráficos, tablas y conclusiones automáticas, a partir del PDF de movimientos exportado del sistema
+(ENERSA / Almacén María Grande).
+
+La aplicación corre **100 % en el navegador**: el PDF nunca se sube a un servidor. Se puede usar
+online (GitHub Pages) o abriendo el archivo en la propia computadora.
+
+**Demo / uso:** https://leavera77.github.io/InformesAlmacenMG/
+
+---
+
+## Cómo se usa
+
+1. **Subí el PDF** de movimientos (se aceptan los dos formatos de export):
+   - `Informe Almacén - <mes> <año>.pdf` (detalle completo: incluye tipo de transacción, centro de
+     costo, ubicación, vale).
+   - `Informe por tipo de Transacción - <período>.pdf` (detalle resumido).
+2. **Elegí el tipo de informe**: Mensual, Trimestral o Anual, y el año / mes / trimestre.
+3. Completá empresa, almacén y responsable (opcional) y definí si querés el anexo con el detalle.
+4. **Generar vista previa** para ver KPIs y gráficos en pantalla.
+5. **Descargar informe DOCX** → se baja el informe listo para Word.
+
+## Qué incluye el informe
+
+- Portada con identificación del período, almacén, organización y fecha de emisión.
+- Resumen ejecutivo: tarjetas de ingresos / egresos / saldo / movimientos, tabla de indicadores
+  (incluye promedio mensual y relación egreso/ingreso).
+- Conclusiones automáticas redactadas en base a los datos del período.
+- Análisis gráfico:
+  1. Evolución mensual de ingresos y egresos.
+  2. Saldo acumulado del período.
+  3. Distribución por tipo de transacción (dona).
+  4. Egresos por centro de costo.
+  5. Top 10 artículos por monto movilizado.
+  6. Top 10 artículos por cantidad.
+- Detalle por período: movimiento mensual, tipo de transacción, centro de costo, ubicación
+  geográfica, ranking de artículos y unidades de medida.
+- Anexo opcional con el detalle movimiento por movimiento.
+- Encabezado y pie con numeración de páginas.
+
+Los gráficos son SVG generados por la propia aplicación (sin librerías externas) y se incrustan en
+el DOCX como imágenes PNG, por lo que el Word queda autocontenido.
+
+## Cómo se leen los PDF
+
+El PDF es un reporte de texto posicionado, no una tabla real. El parser
+(`src/extract.js`):
+
+1. Agrupa los textos por coordenada Y (una fila = un renglón).
+2. Detecta la línea de encabezado y deduce la posición de cada columna.
+3. Toma la zona numérica (entre *Unidad* y *Fecha*) por posición y orden, sin depender de que cada
+   importe caiga exactamente en su columna (los importes vienen alineados a la derecha).
+4. Reconstruye signo, cantidad, costo unitario y total, y valida que `cantidad × costo ≈ total`.
+
+Controles automáticos incluidos en las pruebas (`test/`): los 4.189 movimientos de los PDF de
+ejemplo dan exactamente el mismo total ($ 21.016.004,06) por los dos caminos, y cada fila cierra con
+`cantidad × costo unitario = total`.
+
+## Desarrollo
+
+```bash
+npm install
+npm run build      # genera docs/ (app.js + index.html + worker de pdf.js)
+npm run dev        # build + servidor local en http://localhost:8080
+npm test           # prueba de extracción y agregaciones en Node
+```
+
+Estructura:
+
+```
+src/extract.js        parseo del PDF (pdf.js) → movimientos
+src/aggregate.js      KPIs, series, rankings y conclusiones automáticas
+src/charts.js         gráficos SVG (y conversión a PNG para el DOCX)
+src/docx-builder.js   armado del documento Word (docx)
+src/app.js            interfaz: carga, selección de período, vista previa y descarga
+src/index.html        maqueta de la página
+docs/                 build publicado (GitHub Pages)
+examples/             informe de ejemplo generado con la app
+test/                 pruebas y scripts de verificación
+```
+
+Publicación: el contenido de `docs/` se sirve con GitHub Pages (rama `main`, carpeta `/docs`).
+
+## Notas
+
+- Los importes se muestran en pesos argentinos con formato es-AR.
+- Ingresos = movimientos con importe positivo (recepciones y devoluciones); egresos = importes
+  negativos (consumos, proyectos y salidas).
+- Si el PDF es el resumen “por tipo de transacción”, no trae centro de costo ni tipo de
+  transacción; la app lo advierte y agrupa esos movimientos como *Recepción / ingreso* o
+  *Salida / egreso* según el signo. Con el “Informe Almacén” se obtiene el análisis completo.

@@ -1,0 +1,260 @@
+// Agregaciones y KPIs del informe.
+import { MESES_NOMBRE, MESES_CORTO, norm } from './extract.js';
+
+export const money = (v) =>
+  new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
+
+export const money0 = (v) =>
+  new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(v || 0);
+
+export const num = (v) =>
+  new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(v || 0);
+
+export function keyMes(r) {
+  return r.fecha.y * 100 + r.fecha.m;
+}
+
+export function nombreMes(y, m) {
+  return `${MESES_NOMBRE[m]} ${y}`;
+}
+
+export function trimestreDe(m) {
+  return Math.floor(m / 3) + 1;
+}
+
+// Clasificación de movimientos por prefijo del comprobante:
+//  R = ingreso / recepción,  C = consumo / salida,  D = devolución,  A = ajuste
+export function clasificar(r) {
+  const t = (r.tipo || '').toLowerCase();
+  const n = norm(r.tipo || '');
+  if (n.includes('recep') || n.startsWith('rcp')) return 'ingreso';
+  if (n.includes('devoluc')) return 'devolucion';
+  if (n.includes('ajuste') || n.includes('inventario')) return 'ajuste';
+  if (n.includes('vale salida') || n.includes('salida') || n.includes('consumo')) return 'egreso';
+  if (n.includes('proyecto') || n.includes('obra')) return 'egreso';
+  if (n.includes('transfer') || n.includes('trnsto')) return 'transferencia';
+  const p = (r.transf || '').slice(0, 2);
+  if (p === 'DR') return 'ingreso';
+  if (p === 'CG' || p === 'CO') return 'egreso';
+  if (p === 'DG') return 'devolucion';
+  if (p === 'AJ') return 'ajuste';
+  return r.total >= 0 ? 'ingreso' : 'egreso';
+}
+
+// ---------------------------------------------------------------------------
+export function filtrar(movs, { desde, hasta }) {
+  return movs.filter((r) => {
+    const k = keyMes(r);
+    return k >= desde && k <= hasta;
+  });
+}
+
+export function totales(movs) {
+  let ingresos = 0, egresos = 0, cantIng = 0, cantEgr = 0;
+  let nIng = 0, nEgr = 0;
+  for (const r of movs) {
+    if (r.total >= 0) { ingresos += r.total; cantIng += r.cantidad; nIng++; }
+    else { egresos += Math.abs(r.total); cantEgr += Math.abs(r.cantidad); nEgr++; }
+  }
+  return {
+    ingresos, egresos,
+    saldo: ingresos - egresos,
+    cantIng, cantEgr,
+    movimientos: movs.length,
+    nIng, nEgr,
+    articulos: new Set(movs.map((r) => r.articulo)).size,
+  };
+}
+
+function agrupar(movs, keyFn) {
+  const map = new Map();
+  for (const r of movs) {
+    const k = keyFn(r) || '(sin dato)';
+    let o = map.get(k);
+    if (!o) { o = { nombre: k, ingreso: 0, egreso: 0, cantidad: 0, movs: 0 }; map.set(k, o); }
+    if (r.total >= 0) o.ingreso += r.total; else o.egreso += Math.abs(r.total);
+    o.cantidad += Math.abs(r.cantidad);
+    o.movs++;
+  }
+  for (const o of map.values()) o.saldo = o.ingreso - o.egreso;
+  return [...map.values()].sort((a, b) => (b.ingreso + b.egreso) - (a.ingreso + a.egreso));
+}
+
+export function serieMensual(movs, desde, hasta) {
+  const out = [];
+  for (const r of movs) { /* noop */ }
+  let y = Math.floor(desde / 100), m = desde % 100;
+  const hy = Math.floor(hasta / 100), hm = hasta % 100;
+  while (y < hy || (y === hy && m <= hm)) {
+    out.push({ y, m, key: y * 100 + m, etiqueta: `${MESES_CORTO[m]} ${String(y).slice(2)}`, ingreso: 0, egreso: 0, movs: 0 });
+    m++;
+    if (m > 11) { m = 0; y++; }
+  }
+  const idx = new Map(out.map((o) => [o.key, o]));
+  for (const r of movs) {
+    const o = idx.get(keyMes(r));
+    if (!o) continue;
+    if (r.total >= 0) o.ingreso += r.total; else o.egreso += Math.abs(r.total);
+    o.movs++;
+  }
+  for (const o of out) o.saldo = o.ingreso - o.egreso;
+  return out;
+}
+
+export function topArticulos(movs, campo, n = 10) {
+  const map = new Map();
+  for (const r of movs) {
+    const k = r.articulo;
+    let o = map.get(k);
+    if (!o) {
+      o = { articulo: k, descripcion: r.descripcion, unidad: r.unidad, monto: 0, cantidad: 0, movs: 0 };
+      map.set(k, o);
+    }
+    o.monto += Math.abs(r.total);
+    o.cantidad += Math.abs(r.cantidad);
+    o.movs++;
+  }
+  const arr = [...map.values()];
+  arr.sort((a, b) => b[campo] - a[campo]);
+  return arr.slice(0, n);
+}
+
+// etiqueta de tipo de transacción: si el PDF no la trae se usa el signo
+export function etiquetaTipo(r) {
+  if (r.tipo) return r.tipo;
+  return r.total >= 0 ? 'Recepción / ingreso' : 'Salida / egreso';
+}
+
+export function periodoLargo(tipo, anio, trimestre, mes) {
+  if (tipo === 'mensual') return `${MESES_NOMBRE[mes]} ${anio}`;
+  if (tipo === 'trimestral') {
+    const a = (trimestre - 1) * 3;
+    return `${MESES_NOMBRE[a]} – ${MESES_NOMBRE[a + 2]} de ${anio} (T${trimestre})`;
+  }
+  return `Enero – Diciembre de ${anio}`;
+}
+
+export function construirResumen(movs, { desde, hasta, periodo }) {
+  const t = totales(movs);
+  const mes = serieMensual(movs, desde, hasta);
+  const porTipo = agrupar(movs, etiquetaTipo);
+  const porCentro = agrupar(movs, (r) => r.centro);
+  const porUbic = agrupar(movs, (r) => r.ubicacion);
+  const porOrg = agrupar(movs, (r) => r.organizacion);
+  const porUnidad = agrupar(movs, (r) => r.unidad);
+  const porComprobante = agrupar(movs, (r) => (r.transf || '').slice(0, 2));
+  const topMonto = topArticulos(movs, 'monto', 10);
+  const topCant = topArticulos(movs, 'cantidad', 10);
+  const mesesConDatos = mes.filter((x) => x.movs > 0);
+  const promedioMes = mesesConDatos.length
+    ? {
+        ingresos: mesesConDatos.reduce((a, b) => a + b.ingreso, 0) / mesesConDatos.length,
+        egresos: mesesConDatos.reduce((a, b) => a + b.egreso, 0) / mesesConDatos.length,
+      }
+    : { ingresos: 0, egresos: 0 };
+
+  return {
+    periodo, desde, hasta, ...t,
+    serieMensual: mes,
+    porTipo, porCentro, porUbic, porOrg, porUnidad, porComprobante,
+    topMonto, topCant,
+    promedioMes,
+    mesesConDatos: mesesConDatos.length,
+    rotacion: t.egresos === 0 ? 0 : t.ingresos / t.egresos,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Comentarios automáticos (sección "Análisis")
+// ---------------------------------------------------------------------------
+export function comentariosAuto(r, base) {
+  const c = [];
+  if (!r.movimientos) return ['No se registraron movimientos para el período seleccionado.'];
+
+  c.push(
+    `Durante ${r.periodo} se registraron ${num(r.movimientos)} movimientos de almacén ` +
+    `sobre ${num(r.articulos)} artículos distintos, con ingresos por $ ${money0(r.ingresos)} ` +
+    `y egresos por $ ${money0(r.egresos)}.`
+  );
+  c.push(
+    `El resultado neto del período es ${r.saldo >= 0 ? 'superavitario' : 'deficitario'} en ` +
+    `$ ${money0(Math.abs(r.saldo))} (${r.saldo >= 0 ? 'ingresos mayores a egresos' : 'egresos mayores a ingresos'}), ` +
+    `con una relación egreso/ingreso de ${r.ingresos ? money(((r.egresos / r.ingresos) * 100)).replace(/,.*/, '') : '—'}%.`
+  );
+
+  const mMax = [...r.serieMensual].sort((a, b) => (b.ingreso + b.egreso) - (a.ingreso + a.egreso))[0];
+  if (mMax && (mMax.ingreso + mMax.egreso) > 0) {
+    c.push(
+      `El mes de mayor actividad fue ${MESES_NOMBRE[mMax.m]} ${mMax.y}, con ` +
+      `$ ${money0(mMax.ingreso + mMax.egreso)} movilizados en ${num(mMax.movs)} movimientos.`
+    );
+  }
+
+  if (r.porTipo.length) {
+    const t1 = r.porTipo[0];
+    const egrTotal = r.porTipo.filter((x) => x.egreso > x.ingreso).sort((a, b) => b.egreso - a.egreso)[0];
+    c.push(
+      `El tipo de transacción con mayor volumen fue "${t1.nombre}" ` +
+      `(${money0(t1.ingreso + t1.egreso)}).` +
+      (egrTotal && egrTotal !== t1
+        ? ` El principal consumo corresponde a "${egrTotal.nombre}" por $ ${money0(egrTotal.egreso)}.`
+        : '')
+    );
+  }
+
+  if (r.topMonto.length) {
+    const t = r.topMonto[0];
+    c.push(
+      `El artículo de mayor impacto económico fue ${t.descripcion} (${t.articulo}), ` +
+      `con $ ${money0(t.monto)} acumulados.`
+    );
+    const share = r.ingresos + r.egresos > 0 ? (t.monto / (r.ingresos + r.egresos)) * 100 : 0;
+    if (share > 15) c.push(`Ese artículo concentra el ${share.toFixed(1)}% del valor total movilizado, por lo que conviene revisar su política de stock.`);
+  }
+
+  if (base && base.serieMensual && r.serieMensual.length > 1 && r.desde !== base.desde) {
+    const act = r.serieMensual;
+    const promAct = act.reduce((a, b) => a + b.egreso, 0) / Math.max(1, act.filter((x) => x.movs).length);
+    const totBase = base.serieMensual.reduce((a, b) => a + b.egreso, 0);
+    const promBase = totBase / Math.max(1, base.serieMensual.filter((x) => x.movs).length);
+    if (promBase > 0) {
+      const dif = ((promAct - promBase) / promBase) * 100;
+      c.push(
+        `El egreso mensual promedio del período ($${money0(promAct)}) se ubica ` +
+        `${dif >= 0 ? `${Math.abs(dif).toFixed(1)}% por encima` : `${Math.abs(dif).toFixed(1)}% por debajo`} ` +
+        `del promedio del año analizado ($${money0(promBase)}).`
+      );
+    }
+  }
+
+  if (r.porCentro.length > 1) {
+    const arr = [...r.porCentro].sort((a, b) => b.egreso - a.egreso).slice(0, 3).filter((x) => x.egreso > 0);
+    if (arr.length) {
+      const suma = r.egresos || 1;
+      c.push(
+        `Los centros de costo con mayor consumo fueron ` +
+        arr.map((x) => `${x.nombre} ($${money0(x.egreso)})`).join(', ') +
+        `, que en conjunto explican el ${(((arr.reduce((a, b) => a + b.egreso, 0)) / suma) * 100).toFixed(1)}% de los egresos.`
+      );
+    }
+  }
+  return c;
+}
+
+export function rangoDePeriodo(tipo, anio, trimestre, mes) {
+  if (tipo === 'mensual') {
+    return { desde: anio * 100 + mes, hasta: anio * 100 + mes };
+  }
+  if (tipo === 'trimestral') {
+    const a = (trimestre - 1) * 3;
+    return { desde: anio * 100 + a, hasta: anio * 100 + a + 2 };
+  }
+  // anual: 202601..202612 (comparable con el rango de cualquier otro período)
+  return { desde: anio * 100 + 1, hasta: anio * 100 + 11 };
+}
+
+export function etiquetaPeriodo(tipo, anio, trimestre, mes) {
+  if (tipo === 'mensual') return `${MESES_NOMBRE[mes]} ${anio}`;
+  if (tipo === 'trimestral') return `Trimestre ${trimestre}-${anio}`;
+  return `Año ${anio}`;
+}

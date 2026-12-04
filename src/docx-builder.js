@@ -1,0 +1,526 @@
+// Construcción del informe en formato DOCX (A4 vertical, con gráficos PNG).
+import {
+  Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell,
+  WidthType, AlignmentType, BorderStyle, ShadingType, VerticalAlign,
+  Header, Footer, PageNumber, TableLayoutType, HeadingLevel,
+} from 'docx';
+import { money, money0, num } from './aggregate.js';
+
+const AZUL = '0F4C81';
+const AZUL_CLARO = 'EAF1F8';
+const GRIS = '6B7785';
+const NARANJA = 'E07B39';
+
+const FUENTE = 'Calibri';
+// ancho útil de la página A4 con márgenes de 2 cm (en twips)
+const ANCHO_UTIL = 9638;
+const tw = (pct) => Math.round((ANCHO_UTIL * pct) / 100);
+
+const bordes = {
+  top: { style: BorderStyle.SINGLE, size: 4, color: 'C9D3DD' },
+  bottom: { style: BorderStyle.SINGLE, size: 4, color: 'C9D3DD' },
+  left: { style: BorderStyle.SINGLE, size: 4, color: 'C9D3DD' },
+  right: { style: BorderStyle.SINGLE, size: 4, color: 'C9D3DD' },
+  insideHorizontal: { style: BorderStyle.SINGLE, size: 2, color: 'DDE4EB' },
+  insideVertical: { style: BorderStyle.SINGLE, size: 2, color: 'DDE4EB' },
+};
+
+const p = (text, opts = {}) =>
+  new Paragraph({
+    alignment: opts.align,
+    spacing: { before: opts.before ?? 0, after: opts.after ?? 80, line: opts.line ?? 276 },
+    children: [
+      new TextRun({
+        text,
+        bold: opts.bold,
+        italics: opts.italics,
+        size: opts.size ?? 21,
+        color: opts.color ?? '222222',
+        font: FUENTE,
+      }),
+    ],
+  });
+
+const h1 = (text) =>
+  new Paragraph({
+    spacing: { before: 260, after: 120 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: AZUL } },
+    children: [new TextRun({ text, bold: true, size: 28, color: AZUL, font: FUENTE })],
+  });
+
+const h2 = (text) =>
+  new Paragraph({
+    spacing: { before: 200, after: 80 },
+    children: [new TextRun({ text, bold: true, size: 23, color: '12365B', font: FUENTE })],
+  });
+
+function celda(text, { bold, align, fondo, color, size = 19, ancho, margen = 90 } = {}) {
+  return new TableCell({
+    width: ancho ? { size: tw(ancho), type: WidthType.DXA } : undefined,
+    shading: fondo ? { type: ShadingType.CLEAR, fill: fondo, color: 'auto' } : undefined,
+    verticalAlign: VerticalAlign.CENTER,
+    margins: { top: 60, bottom: 60, left: margen, right: margen },
+    children: [
+      new Paragraph({
+        alignment: align,
+        spacing: { before: 0, after: 0 },
+        children: [new TextRun({ text: String(text ?? ''), bold, size, color: color ?? '222222', font: FUENTE })],
+      }),
+    ],
+  });
+}
+
+// tabla genérica: columnas = [{ titulo, ancho, align }]
+function tabla(columnas, filas, { totales = null } = {}) {
+  const head = new TableRow({
+    tableHeader: true,
+    children: columnas.map((c) =>
+      celda(c.titulo, { bold: true, color: 'FFFFFF', fondo: AZUL, align: c.align ?? AlignmentType.LEFT, ancho: c.ancho })
+    ),
+  });
+  const rows = filas.map((f, i) =>
+    new TableRow({
+      children: columnas.map((c, j) =>
+        celda(f[j], {
+          align: c.align ?? AlignmentType.LEFT,
+          fondo: i % 2 ? 'F6F9FC' : undefined,
+          ancho: c.ancho,
+        })
+      ),
+    })
+  );
+  if (totales) {
+    rows.push(
+      new TableRow({
+        children: columnas.map((c, j) =>
+          celda(totales[j], {
+            bold: true,
+            align: c.align ?? AlignmentType.LEFT,
+            fondo: AZUL_CLARO,
+            ancho: c.ancho,
+            size: c.size,
+            margen: c.margen,
+          })
+        ),
+      })
+    );
+  }
+  return new Table({
+    columnWidths: columnas.map((c) => tw(c.ancho)),
+    width: { size: ANCHO_UTIL, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders: bordes,
+    rows: [head, ...rows],
+  });
+}
+
+function imagen(chart, { maxAnchoCm = 16.5 } = {}) {
+  const { dataUrl, width, height } = chart;
+  const b64 = dataUrl.split(',')[1];
+  const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const anchoPx = Math.round((maxAnchoCm / 2.54) * 96);
+  const altoPx = Math.round((anchoPx * height) / width);
+  return new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 120, after: 240 },
+    children: [new ImageRun({ type: 'png', data, transformation: { width: anchoPx, height: altoPx } })],
+  });
+}
+
+function kpiCards(r) {
+  const items = [
+    ['Ingresos', `$ ${money0(r.ingresos)}`, AZUL],
+    ['Egresos', `$ ${money0(r.egresos)}`, NARANJA],
+    ['Saldo del período', `$ ${money0(r.saldo)}`, r.saldo >= 0 ? '2E8B57' : 'C0392B'],
+    ['Movimientos', num(r.movimientos), '5D6D7E'],
+  ];
+  const cells = items.map(
+    (it, i) =>
+      new TableCell({
+        width: { size: tw(25), type: WidthType.DXA },
+        shading: { type: ShadingType.CLEAR, fill: 'F6F9FC', color: 'auto' },
+        borders: {
+          top: { style: BorderStyle.SINGLE, size: 18, color: it[2] },
+          bottom: { style: BorderStyle.SINGLE, size: 2, color: 'E3E8EE' },
+          left: { style: BorderStyle.SINGLE, size: 2, color: 'E3E8EE' },
+          right: { style: BorderStyle.SINGLE, size: 2, color: 'E3E8EE' },
+        },
+        margins: { top: 130, bottom: 130, left: 70, right: 70 },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 40 },
+            children: [new TextRun({ text: it[0].toUpperCase(), size: 15, color: GRIS, bold: true, font: FUENTE })],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 0 },
+            children: [new TextRun({ text: it[1], size: 19, color: it[2], bold: true, font: FUENTE })],
+          }),
+        ],
+      })
+  );
+  return new Table({
+    columnWidths: [tw(25), tw(25), tw(25), tw(25)],
+    width: { size: ANCHO_UTIL, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    borders: {
+      top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
+      left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
+      insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE },
+    },
+    rows: [new TableRow({ children: cells })],
+  });
+}
+
+const filaEtiqueta = (label, value) =>
+  new TableRow({
+    children: [
+      celda(label, { bold: true, fondo: 'F6F9FC', ancho: 30 }),
+      celda(value, { ancho: 70 }),
+    ],
+  });
+
+// ---------------------------------------------------------------------------
+export async function construirDocx({ resumen, charts, opciones }) {
+  const { cabecera = {}, detalle = null, incluirDetalle = false, limiteDetalle = 0, base = null } = opciones;
+  const r = resumen;
+  const hoy = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' });
+
+  // ---- portada -----------------------------------------------------------
+  const portada = [
+    new Paragraph({ spacing: { before: 2200, after: 0 }, children: [] }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 60 },
+      children: [new TextRun({ text: (cabecera.empresa || 'ENERSA').toUpperCase(), size: 26, color: GRIS, bold: true, spacing: 60, font: FUENTE })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 120 },
+      children: [new TextRun({ text: cabecera.titulo || 'Informe de Almacén', size: 56, bold: true, color: AZUL, font: FUENTE })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 40 },
+      children: [new TextRun({ text: `${r.periodo}`, size: 34, color: '12365B', font: FUENTE })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 600 },
+      children: [
+        new TextRun({
+          text: `${(cabecera.tipoInforme || 'Informe').toUpperCase()}  ·  ${(cabecera.almacen || 'Almacén María Grande').toUpperCase()}`,
+          size: 22, color: NARANJA, bold: true, font: FUENTE,
+        }),
+      ],
+    }),
+    new Table({
+      columnWidths: [tw(21.6), tw(50.4)],
+      width: { size: Math.round(ANCHO_UTIL * 0.72), type: WidthType.DXA },
+      alignment: AlignmentType.CENTER,
+      layout: TableLayoutType.FIXED,
+      borders: bordes,
+      rows: [
+        filaEtiqueta('Período analizado', cabecera.periodoLargo || r.periodo),
+        filaEtiqueta('Tipo de informe', cabecera.tipoInforme || 'Mensual'),
+        filaEtiqueta('Almacén', cabecera.almacen || 'Almacén María Grande'),
+        filaEtiqueta('Organización', cabecera.organizacion || r.porOrg[0]?.nombre || '—'),
+        filaEtiqueta('Responsable', cabecera.responsable || '—'),
+        filaEtiqueta('Fecha de emisión', hoy),
+        filaEtiqueta('Documento origen', cabecera.archivo || '—'),
+      ],
+    }),
+    new Paragraph({ spacing: { before: 500 }, children: [] }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: 'Documento generado automáticamente por Informes Almacén MG', size: 16, color: '9AA7B4', italics: true, font: FUENTE })],
+    }),
+    new Paragraph({ pageBreakBefore: true, children: [] }),
+  ];
+
+  // ---- resumen ejecutivo --------------------------------------------------
+  const cuerpo = [];
+  cuerpo.push(h1('1. Resumen ejecutivo'));
+  cuerpo.push(kpiCards(r));
+  cuerpo.push(p('', { after: 120 }));
+
+  cuerpo.push(h2('Indicadores del período'));
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Indicador', ancho: 46 },
+        { titulo: 'Valor', ancho: 27, align: AlignmentType.RIGHT },
+        { titulo: 'Detalle', ancho: 27, align: AlignmentType.RIGHT },
+      ],
+      [
+        ['Ingresos al almacén (recepciones y devoluciones)', `$ ${money(r.ingresos)}`, `${num(r.nIng)} mov.`],
+        ['Egresos del almacén (consumos, proyectos y salidas)', `$ ${money(r.egresos)}`, `${num(r.nEgr)} mov.`],
+        ['Resultado neto del período', `$ ${money(r.saldo)}`, r.saldo >= 0 ? 'Superávit' : 'Déficit'],
+        ['Cantidad ingresada', num(r.cantIng), `${num(r.movimientos)} movimientos totales`],
+        ['Cantidad egresada', num(r.cantEgr), `${num(r.articulos)} artículos distintos`],
+        ['Promedio mensual de egresos', `$ ${money(r.promedioMes.egresos)}`, `${r.mesesConDatos} mes(es) con movimiento`],
+        ['Relación egreso / ingreso', `${r.ingresos ? ((r.egresos / r.ingresos) * 100).toFixed(1) : '0'}%`, 'Eficiencia de consumo'],
+      ]
+    )
+  );
+
+  cuerpo.push(h2('Principales conclusiones'));
+  for (const c of r.comentarios || []) {
+    cuerpo.push(
+      new Paragraph({
+        spacing: { after: 100 },
+        bullet: { level: 0 },
+        children: [new TextRun({ text: c, size: 20, font: FUENTE })],
+      })
+    );
+  }
+
+  // ---- gráficos ----------------------------------------------------------
+  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+  cuerpo.push(h1('2. Análisis gráfico'));
+  if (charts.serie) {
+    cuerpo.push(h2('2.1. Evolución mensual'));
+    cuerpo.push(imagen(charts.serie));
+  }
+  if (charts.saldo) {
+    cuerpo.push(h2('2.2. Saldo acumulado'));
+    cuerpo.push(imagen(charts.saldo, { maxAnchoCm: 16.5 }));
+  }
+  if (charts.tipo) {
+    cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+    cuerpo.push(h2('2.3. Distribución por tipo de transacción'));
+    cuerpo.push(imagen(charts.tipo));
+  }
+  if (charts.centro) {
+    cuerpo.push(h2('2.4. Consumo por centro de costo'));
+    cuerpo.push(imagen(charts.centro));
+  }
+  if (charts.topMonto) {
+    cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+    cuerpo.push(h2('2.5. Artículos de mayor impacto económico'));
+    cuerpo.push(imagen(charts.topMonto));
+  }
+  if (charts.topCant) {
+    cuerpo.push(h2('2.6. Artículos de mayor movimiento en cantidad'));
+    cuerpo.push(imagen(charts.topCant));
+  }
+
+  // ---- tablas ------------------------------------------------------------
+  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+  cuerpo.push(h1('3. Detalle por período'));
+
+  cuerpo.push(h2('3.1. Movimiento mensual'));
+  const filasMes = r.serieMensual.map((d) => [
+    `${d.etiqueta}`.replace(/^(\w)/, (m) => m.toUpperCase()),
+    `$ ${money0(d.ingreso)}`,
+    `$ ${money0(d.egreso)}`,
+    `$ ${money0(d.ingreso - d.egreso)}`,
+    num(d.movs),
+  ]);
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Mes', ancho: 14 },
+        { titulo: 'Ingresos', ancho: 27, align: AlignmentType.RIGHT },
+        { titulo: 'Egresos', ancho: 27, align: AlignmentType.RIGHT },
+        { titulo: 'Saldo', ancho: 22, align: AlignmentType.RIGHT },
+        { titulo: 'Mov.', ancho: 10, align: AlignmentType.RIGHT },
+      ],
+      filasMes,
+      {
+        totales: [
+          'TOTAL',
+          `$ ${money0(r.ingresos)}`,
+          `$ ${money0(r.egresos)}`,
+          `$ ${money0(r.saldo)}`,
+          num(r.movimientos),
+        ],
+      }
+    )
+  );
+
+  cuerpo.push(h2('3.2. Distribución por tipo de transacción'));
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Tipo de transacción', ancho: 46 },
+        { titulo: 'Ingresos', ancho: 20, align: AlignmentType.RIGHT },
+        { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
+        { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
+      ],
+      r.porTipo.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
+    )
+  );
+
+  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+  cuerpo.push(h2('3.3. Movimiento por centro de costo'));
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Centro de costo', ancho: 46 },
+        { titulo: 'Ingresos', ancho: 20, align: AlignmentType.RIGHT },
+        { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
+        { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
+      ],
+      r.porCentro.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
+    )
+  );
+
+  cuerpo.push(h2('3.4. Movimiento por ubicación geográfica'));
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Ubicación', ancho: 46 },
+        { titulo: 'Ingresos', ancho: 20, align: AlignmentType.RIGHT },
+        { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
+        { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
+      ],
+      r.porUbic.slice(0, 25).map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
+    )
+  );
+
+  cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+  cuerpo.push(h2('3.5. Ranking de artículos por monto movilizado'));
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Artículo', ancho: 15 },
+        { titulo: 'Descripción', ancho: 45 },
+        { titulo: 'Un.', ancho: 8 },
+        { titulo: 'Cantidad', ancho: 14, align: AlignmentType.RIGHT },
+        { titulo: 'Monto', ancho: 18, align: AlignmentType.RIGHT },
+      ],
+      r.topMonto.map((x) => [x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`])
+    )
+  );
+
+  cuerpo.push(h2('3.6. Unidades de medida involucradas'));
+  cuerpo.push(
+    tabla(
+      [
+        { titulo: 'Unidad', ancho: 40 },
+        { titulo: 'Cantidad total', ancho: 30, align: AlignmentType.RIGHT },
+        { titulo: 'Movimientos', ancho: 30, align: AlignmentType.RIGHT },
+      ],
+      r.porUnidad.map((x) => [x.nombre, num(x.cantidad), num(x.movs)])
+    )
+  );
+
+  // ---- anexo -------------------------------------------------------------
+  if (incluirDetalle && detalle && detalle.length) {
+    const filas = limiteDetalle > 0 ? detalle.slice(0, limiteDetalle) : detalle;
+    cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+    cuerpo.push(h1('4. Anexo – Detalle de movimientos'));
+    cuerpo.push(
+      p(
+        `Se listan ${num(filas.length)} de ${num(detalle.length)} movimientos del período. ` +
+        'Ordenados por fecha. Los importes negativos corresponden a egresos del almacén.',
+        { size: 17, italics: true, color: GRIS, after: 140 }
+      )
+    );
+    cuerpo.push(
+      tabla(
+        [
+          { titulo: 'Fecha', ancho: 10.5, size: 16, margen: 60 },
+          { titulo: 'Artículo', ancho: 16.5, size: 16, margen: 60 },
+          { titulo: 'Descripción', ancho: 25, size: 16, margen: 60 },
+          { titulo: 'Cant.', ancho: 8, size: 16, margen: 60, align: AlignmentType.RIGHT },
+          { titulo: 'Costo unit.', ancho: 14, size: 16, margen: 60, align: AlignmentType.RIGHT },
+          { titulo: 'Total', ancho: 14, size: 16, margen: 60, align: AlignmentType.RIGHT },
+          { titulo: 'CC', ancho: 6.5, size: 16, margen: 60 },
+        ],
+        filas.map((m) => [
+          `${String(m.fecha.d).padStart(2, '0')}-${String(m.fecha.m + 1).padStart(2, '0')}-${String(m.fecha.y).slice(2)}`,
+          m.articulo,
+          m.descripcion.length > 62 ? `${m.descripcion.slice(0, 61)}…` : m.descripcion,
+          num(m.cantidad),
+          m.costo == null ? '—' : money0(m.costo),
+          money0(m.total),
+          (m.centro || '').slice(0, 4),
+        ])
+      )
+    );
+  }
+
+  // ---- cierre ------------------------------------------------------------
+  cuerpo.push(new Paragraph({ spacing: { before: 400 }, children: [] }));
+  cuerpo.push(
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { before: 600 },
+      children: [new TextRun({ text: '_______________________________', size: 20, font: FUENTE })],
+    })
+  );
+  cuerpo.push(
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      children: [new TextRun({ text: cabecera.responsable || 'Responsable de Almacén', size: 19, bold: true, font: FUENTE })],
+    })
+  );
+  cuerpo.push(
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      children: [new TextRun({ text: cabecera.almacen || 'Almacén María Grande', size: 17, color: GRIS, font: FUENTE })],
+    })
+  );
+
+  const doc = new Document({
+    creator: 'Informes Almacén MG',
+    title: `Informe de Almacén – ${r.periodo}`,
+    description: `Informe ${cabecera.tipoInforme || 'mensual'} de almacén`,
+    styles: {
+      default: {
+        document: { run: { font: FUENTE, size: 21 } },
+      },
+    },
+    sections: [
+      {
+        properties: {
+          titlePage: true,
+          page: {
+            size: { width: 11906, height: 16838 },
+            margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
+          },
+        },
+        headers: {
+          default: new Header({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'DDE4EB' } },
+                children: [
+                  new TextRun({
+                    text: `${cabecera.almacen || 'Almacén María Grande'} · Informe ${(cabecera.tipoInforme || 'mensual').toLowerCase()} · ${r.periodo}`,
+                    size: 15, color: GRIS, font: FUENTE,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        },
+        footers: {
+          first: new Footer({
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [] })],
+          }),
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({ text: 'Página ', size: 15, color: GRIS, font: FUENTE }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 15, color: GRIS, font: FUENTE }),
+                  new TextRun({ text: ' de ', size: 15, color: GRIS, font: FUENTE }),
+                  new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 15, color: GRIS, font: FUENTE }),
+                ],
+              }),
+            ],
+          }),
+        },
+        children: [...portada, ...cuerpo],
+      },
+    ],
+  });
+
+  return Packer.toBlob(doc);
+}

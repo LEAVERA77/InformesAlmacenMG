@@ -1,0 +1,27 @@
+{
+  "name": "informes-almacen-mg",
+  "version": "1.0.0",
+  "description": "Generador de informes de almacén (mensual, trimestral y anual) en Word a partir del PDF de movimientos",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && npx http-server docs -p 8080 -c-1",
+    "test": "node test/test-parse.mjs \"examples/Informe Almacén- Diciembre 04-2026.pdf\"",
+    "e2e": "node test/e2e6.mjs"
+  },
+  "keywords": [
+    "informes",
+    "almacen",
+    "docx",
+    "pdf"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "docx": "^9.0.3",
+    "pdfjs-dist": "^4.8.69"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "puppeteer": "^24.40.0"
+  }
+}

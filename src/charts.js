@@ -1,0 +1,210 @@
+// Generación de gráficos como SVG (sin dependencias): se usan tanto en la
+// vista previa de la web como en el informe DOCX (PNG embebido).
+
+const PALETA = [
+  '#0f4c81', '#e07b39', '#2e8b57', '#8e44ad', '#c0392b',
+  '#16a2b8', '#b7950b', '#5d6d7e', '#d81b60', '#6d4c41',
+];
+
+const fmtCorto = (v) => {
+  const a = Math.abs(v);
+  if (a >= 1e9) return `${(v / 1e9).toFixed(1)}MM`;
+  if (a >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (a >= 1e3) return `${(v / 1e3).toFixed(0)}k`;
+  return String(Math.round(v));
+};
+
+const esc = (s) =>
+  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function svgOpen(w, h) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="Helvetica, Arial, sans-serif">`;
+}
+
+function titulo(w, texto, sub) {
+  return (
+    `<text x="0" y="18" font-size="15" font-weight="bold" fill="#12365b">${esc(texto)}</text>` +
+    (sub ? `<text x="0" y="36" font-size="11" fill="#66707a">${esc(sub)}</text>` : '')
+  );
+}
+
+function ejeY(w, x, y0, y1, max) {
+  // 5 líneas guía
+  let out = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = (max / 4) * i;
+    const y = y1 - ((y1 - y0) * i) / 4;
+    out += `<line x1="${x}" y1="${y.toFixed(1)}" x2="${w}" y2="${y.toFixed(1)}" stroke="#e3e8ee" stroke-width="1"/>`;
+    out += `<text x="${x - 6}" y="${(y + 4).toFixed(1)}" font-size="10" fill="#6b7785" text-anchor="end">${fmtCorto(v)}</text>`;
+  }
+  return out;
+}
+
+// --- 1. Barras agrupadas ingreso / egreso por mes ---------------------------
+export function chartSerieMensual(serie, { width = 900, height = 340 } = {}) {
+  const m = { l: 58, r: 12, t: 52, b: 46 };
+  const w = width - m.l - m.r;
+  const h = height - m.t - m.b;
+  const max = Math.max(1, ...serie.map((d) => Math.max(d.ingreso, d.egreso)));
+  let s = svgOpen(width, height);
+  s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
+  s += titulo(0, 'Evolución mensual de ingresos y egresos', 'Valores expresados en pesos');
+  s += ejeY(m.l + w, m.l, m.t, m.t + h, max);
+  const bw = Math.max(6, (w / serie.length) * 0.32);
+  serie.forEach((d, i) => {
+    const cx = m.l + (w / serie.length) * (i + 0.5);
+    const hI = (d.ingreso / max) * h;
+    const hE = (d.egreso / max) * h;
+    s += `<rect x="${(cx - bw - 2).toFixed(1)}" y="${(m.t + h - hI).toFixed(1)}" width="${bw.toFixed(1)}" height="${hI.toFixed(1)}" fill="#0f4c81"/>`;
+    s += `<rect x="${(cx + 2).toFixed(1)}" y="${(m.t + h - hE).toFixed(1)}" width="${bw.toFixed(1)}" height="${hE.toFixed(1)}" fill="#e07b39"/>`;
+    if (d.ingreso > 0) s += `<text x="${(cx - bw / 2 - 2).toFixed(1)}" y="${(m.t + h - hI - 4).toFixed(1)}" font-size="9" fill="#0f4c81" text-anchor="middle">${fmtCorto(d.ingreso)}</text>`;
+    if (d.egreso > 0) s += `<text x="${(cx + bw / 2 + 2).toFixed(1)}" y="${(m.t + h - hE - 4).toFixed(1)}" font-size="9" fill="#e07b39" text-anchor="middle">${fmtCorto(d.egreso)}</text>`;
+    s += `<text x="${cx.toFixed(1)}" y="${m.t + h + 16}" font-size="10" fill="#41505e" text-anchor="middle">${esc(d.etiqueta)}</text>`;
+  });
+  s += `<line x1="${m.l}" y1="${m.t + h}" x2="${m.l + w}" y2="${m.t + h}" stroke="#9aa7b4"/>`;
+  // leyenda
+  const ly = height - 12;
+  s += `<rect x="${m.l}" y="${ly - 9}" width="11" height="11" fill="#0f4c81"/><text x="${m.l + 17}" y="${ly}" font-size="11" fill="#41505e">Ingresos</text>`;
+  s += `<rect x="${m.l + 86}" y="${ly - 9}" width="11" height="11" fill="#e07b39"/><text x="${m.l + 103}" y="${ly}" font-size="11" fill="#41505e">Egresos</text>`;
+  s += '</svg>';
+  return s;
+}
+
+// --- 2. Torta / dona por tipo de transacción -------------------------------
+export function chartTorta(items, { width = 900, height = null, tituloTxt = 'Distribución por tipo de transacción' } = {}) {
+  if (!height) height = Math.max(300, 110 + items.length * 26);
+  const datos = items
+    .map((d) => ({ nombre: d.nombre, valor: d.ingreso + d.egreso }))
+    .filter((d) => d.valor > 0)
+    .sort((a, b) => b.valor - a.valor);
+  let s = svgOpen(width, height);
+  s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
+  s += titulo(0, tituloTxt, 'Participación sobre el valor total movilizado');
+  if (!datos.length) {
+    return s + `<text x="${width / 2}" y="${height / 2}" font-size="13" fill="#98a2ad" text-anchor="middle">Sin datos</text></svg>`;
+  }
+  const total = datos.reduce((a, b) => a + b.valor, 0);
+  const cx = 175, cy = 200, R = 105, r = 58;
+  let a0 = -Math.PI / 2;
+  const arc = (a1, a2, R1, r1) => {
+    const p = (ang, rad) => [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
+    const [x1, y1] = p(a1, R1), [x2, y2] = p(a2, R1), [x3, y3] = p(a2, r1), [x4, y4] = p(a1, r1);
+    const large = a2 - a1 > Math.PI ? 1 : 0;
+    return `M${x1.toFixed(1)},${y1.toFixed(1)} A${R1},${R1} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${r1},${r1} 0 ${large} 0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;
+  };
+  datos.forEach((d, i) => {
+    const a1 = a0 + (d.valor / total) * Math.PI * 2;
+    s += `<path d="${arc(a0, a1, R, r)}" fill="${PALETA[i % PALETA.length]}" stroke="#fff" stroke-width="1.5"/>`;
+    a0 = a1;
+  });
+  s += `<text x="${cx}" y="${cy - 4}" font-size="12" fill="#6b7785" text-anchor="middle">Total movilizado</text>`;
+  s += `<text x="${cx}" y="${cy + 18}" font-size="17" font-weight="bold" fill="#12365b" text-anchor="middle">$${fmtCorto(total)}</text>`;
+  // leyenda a la derecha
+  const lx = 340;
+  const lh = Math.min(24, (height - 70) / Math.max(1, datos.length));
+  const maxNombre = 46;
+  datos.forEach((d, i) => {
+    const y = 78 + i * lh;
+    const pct = ((d.valor / total) * 100).toFixed(1);
+    const nombre = d.nombre.length > maxNombre ? `${d.nombre.slice(0, maxNombre - 1)}…` : d.nombre;
+    s += `<rect x="${lx}" y="${y - 9}" width="11" height="11" fill="${PALETA[i % PALETA.length]}"/>`;
+    s += `<text x="${lx + 17}" y="${y}" font-size="11" fill="#33414f">${esc(nombre)}</text>`;
+    s += `<text x="${width - 10}" y="${y}" font-size="11" fill="#33414f" text-anchor="end">$${fmtCorto(d.valor)} · ${pct}%</text>`;
+  });
+  s += '</svg>';
+  return s;
+}
+
+// --- 3. Barras horizontales ------------------------------------------------
+export function chartBarrasHoriz(items, { width = 900, height = null, tituloTxt = '', sub = '', campo = 'monto', unidad = '$' } = {}) {
+  const n = Math.min(items.filter((d) => d[campo] > 0).length, 10);
+  const h = height || Math.max(190, 78 + n * 30);
+  height = h;
+  let s = svgOpen(width, height);
+  s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
+  s += titulo(0, tituloTxt, sub);
+  const datos = items.filter((d) => d[campo] > 0).slice(0, 10);
+  if (!datos.length) {
+    return s + `<text x="${width / 2}" y="${height / 2}" font-size="13" fill="#98a2ad" text-anchor="middle">Sin datos</text></svg>`;
+  }
+  const max = Math.max(...datos.map((d) => d[campo]));
+  const x0 = 300;
+  const w = width - x0 - 90;
+  const bh = Math.min(24, (height - 70) / datos.length);
+  datos.forEach((d, i) => {
+    const y = 62 + i * bh;
+    let nombre = d.descripcion || d.nombre || d.articulo || '';
+    if (d.articulo) nombre = `${d.articulo} · ${nombre}`;
+    if (nombre.length > 42) nombre = `${nombre.slice(0, 41)}…`;
+    const bw = (d[campo] / max) * w;
+    s += `<text x="${x0 - 8}" y="${y + bh / 2 + 4}" font-size="10.5" fill="#33414f" text-anchor="end">${esc(nombre)}</text>`;
+    s += `<rect x="${x0}" y="${y + 2}" width="${bw.toFixed(1)}" height="${bh - 6}" fill="${PALETA[i % PALETA.length]}" rx="2"/>`;
+    const val = unidad === '$' ? `$${fmtCorto(d[campo])}` : `${fmtCorto(d[campo])}`;
+    s += `<text x="${(x0 + bw + 6).toFixed(1)}" y="${y + bh / 2 + 4}" font-size="10" fill="#41505e">${val}</text>`;
+  });
+  s += '</svg>';
+  return s;
+}
+
+// --- 4. Línea de saldo acumulado ------------------------------------------
+export function chartSaldoAcumulado(serie, { width = 900, height = 300, tituloTxt = 'Saldo acumulado del período' } = {}) {
+  let s = svgOpen(width, height);
+  s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
+  s += titulo(0, tituloTxt, 'Ingresos menos egresos, acumulado mes a mes');
+  if (!serie.length) return s + '</svg>';
+  const m = { l: 62, r: 16, t: 52, b: 40 };
+  const w = width - m.l - m.r, h = height - m.t - m.b;
+  let acc = 0;
+  const pts = serie.map((d, i) => {
+    acc += d.ingreso - d.egreso;
+    return { x: m.l + (w / Math.max(1, serie.length - 1)) * i, y: acc, etiqueta: d.etiqueta };
+  });
+  const vals = pts.map((p) => p.y).concat([0]);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const span = max - min || 1;
+  const py = (v) => m.t + h - ((v - min) / span) * h;
+  s += `<line x1="${m.l}" y1="${py(0)}" x2="${m.l + w}" y2="${py(0)}" stroke="#c9d3dd" stroke-dasharray="4 3"/>`;
+  s += `<text x="${m.l - 6}" y="${py(0) + 4}" font-size="10" fill="#6b7785" text-anchor="end">0</text>`;
+  s += `<text x="${m.l - 6}" y="${py(max) + 4}" font-size="10" fill="#6b7785" text-anchor="end">${fmtCorto(max)}</text>`;
+  s += `<text x="${m.l - 6}" y="${py(min) + 4}" font-size="10" fill="#6b7785" text-anchor="end">${fmtCorto(min)}</text>`;
+  const dpath = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${py(p.y).toFixed(1)}`).join(' ');
+  s += `<path d="${dpath}" fill="none" stroke="#0f4c81" stroke-width="2.5"/>`;
+  s += `<path d="${dpath} L${pts[pts.length - 1].x.toFixed(1)},${py(0).toFixed(1)} L${pts[0].x.toFixed(1)},${py(0).toFixed(1)} Z" fill="#0f4c81" opacity="0.08"/>`;
+  pts.forEach((p) => {
+    s += `<circle cx="${p.x.toFixed(1)}" cy="${py(p.y).toFixed(1)}" r="3" fill="#0f4c81"/>`;
+    s += `<text x="${p.x.toFixed(1)}" y="${m.t + h + 16}" font-size="10" fill="#41505e" text-anchor="middle">${esc(p.etiqueta)}</text>`;
+  });
+  s += '</svg>';
+  return s;
+}
+
+export function svgADataUrl(svg) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+export async function svgAPng(svg, width = 1400) {
+  // Renderiza el SVG en un canvas para poder insertarlo en el DOCX.
+  const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  const vw = m ? parseFloat(m[1]) : width;
+  const vh = m ? parseFloat(m[2]) : width * 0.42;
+  const scale = 2.2;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(vw * scale);
+  canvas.height = Math.round(vh * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(scale, scale);
+  const img = new Image();
+  const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+  await new Promise((res, rej) => {
+    img.onload = res;
+    img.onerror = rej;
+    img.src = url;
+  });
+  ctx.drawImage(img, 0, 0, vw, vh);
+  const dataUrl = canvas.toDataURL('image/png');
+  return { dataUrl, width: vw, height: vh };
+}
+
+export { PALETA, fmtCorto };
