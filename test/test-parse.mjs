@@ -53,7 +53,7 @@ for (const p of [
     return k >= desde && k <= hasta;
   });
   const r = construirResumen(movs, { desde, hasta, periodo: etiquetaPeriodo(p.tipo, p.anio, p.trim, p.mes) });
-  const base = construirResumen(movimientos, { desde: 202601, hasta: 202611, periodo: 'Año 2026' });
+  const base = construirResumen(movimientos, { desde: 202601, hasta: 202612, periodo: 'Año 2026' });
   r.comentarios = comentariosAuto(r, base);
   console.log(`\n=== ${r.periodo} · ${r.movimientos} movs`);
   console.log(`  ingresos ${money0(r.ingresos)} · egresos ${money0(r.egresos)} · saldo ${money0(r.saldo)}`);

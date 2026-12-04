@@ -137,7 +137,7 @@ function tablaHtml(cols, filas, totales = null) {
 
 function renderPreview(r, charts) {
   const op = estado;
-  const mesRows = r.serieMensual.map((d) => [
+  const mesRows = r.serieMensual.filter((d) => d.movs > 0).map((d) => [
     d.etiqueta.replace(/^(\w)/, (m) => m.toUpperCase()),
     `$ ${money0(d.ingreso)}`,
     `$ ${money0(d.egreso)}`,
@@ -193,8 +193,9 @@ function calcular() {
   const r = construirResumen(movs, {
     desde, hasta, periodo: etiquetaPeriodo(tipo, anio, trim, mes),
   });
+  const rangoAnio = rangoDePeriodo('anual', anio, 1, 0);
   const base = construirResumen(estado.movimientos, {
-    desde: anio * 100, hasta: anio * 100 + 11, periodo: `Año ${anio}`,
+    desde: rangoAnio.desde, hasta: rangoAnio.hasta, periodo: `Año ${anio}`,
   });
   r.comentarios = comentariosAuto(r, base);
   return { r, movs, tipo, anio, mes, trim };

@@ -323,7 +323,11 @@ export async function construirDocx({ resumen, charts, opciones }) {
   cuerpo.push(h1('3. Detalle por período'));
 
   cuerpo.push(h2('3.1. Movimiento mensual'));
-  const filasMes = r.serieMensual.map((d) => [
+  // sólo los meses con movimientos: en un informe mensual o trimestral no
+  // corresponde listar meses en cero
+  let serieTabla = r.serieMensual.filter((d) => d.movs > 0);
+  if (!serieTabla.length) serieTabla = r.serieMensual.slice(0, 1);
+  const filasMes = serieTabla.map((d) => [
     `${d.etiqueta}`.replace(/^(\w)/, (m) => m.toUpperCase()),
     `$ ${money0(d.ingreso)}`,
     `$ ${money0(d.egreso)}`,

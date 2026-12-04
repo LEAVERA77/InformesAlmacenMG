@@ -27,6 +27,10 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
    que no se genera la vista previa, el botón de descarga queda deshabilitado).
 5. **Descargar informe DOCX** → se baja el informe listo para Word.
 
+> **Filtrado por período:** elegir un mes, un trimestre o el año filtra **todos** los valores del
+> informe (KPIs, gráficos, tablas, anexo y conclusiones). El informe anual cubre enero a diciembre.
+> Los meses sin movimientos no se listan en la tabla mensual.
+
 > **¿No descarga?** Después de generar el informe aparece abajo el botón **“Guardar informe DOCX”**:
 > usalo si el navegador bloqueó la descarga automática (Chrome muestra un aviso de “descargas
 > bloqueadas” en la barra de direcciones y hay que permitirlas). También verificá que abriste la
@@ -107,7 +111,8 @@ El sitio es un único archivo: `index.html` en la raíz del repositorio.
 ### Pruebas
 
 ```bash
-npm test    # extrae el PDF de examples/ y valida totales, gráficos y agregaciones
+npm test          # extrae el PDF de examples/ y valida totales, gráficos y agregaciones
+node test/check-meses.mjs   # compara mes por mes, trimestres y año contra un cálculo independiente
 npm run e2e # abre index.html en un navegador real, sube el PDF y genera el DOCX
 ```
 

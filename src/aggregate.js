@@ -10,8 +10,15 @@ export const money0 = (v) =>
 export const num = (v) =>
   new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(v || 0);
 
+// Clave de período: AAAAMM con el mes en 1..12 (enero = 01, diciembre = 12).
+// Importante: no usar el índice 0..11 del mes, porque entonces enero queda en
+// AAA00 y se cae de cualquier rango que empiece en AAA01.
+export function claveDe(y, mIdx) {
+  return y * 100 + (mIdx + 1);
+}
+
 export function keyMes(r) {
-  return r.fecha.y * 100 + r.fecha.m;
+  return claveDe(r.fecha.y, r.fecha.m);
 }
 
 export function nombreMes(y, m) {
@@ -82,11 +89,17 @@ function agrupar(movs, keyFn) {
 
 export function serieMensual(movs, desde, hasta) {
   const out = [];
-  for (const r of movs) { /* noop */ }
-  let y = Math.floor(desde / 100), m = desde % 100;
-  const hy = Math.floor(hasta / 100), hm = hasta % 100;
-  while (y < hy || (y === hy && m <= hm)) {
-    out.push({ y, m, key: y * 100 + m, etiqueta: `${MESES_CORTO[m]} ${String(y).slice(2)}`, ingreso: 0, egreso: 0, movs: 0 });
+  // las claves vienen como AAAAMM con MM en 1..12
+  const y1 = Math.floor(hasta / 100);
+  const m1 = (hasta % 100) - 1;
+  let y = Math.floor(desde / 100);
+  let m = (desde % 100) - 1;
+  while (y < y1 || (y === y1 && m <= m1)) {
+    out.push({
+      y, m, key: claveDe(y, m),
+      etiqueta: `${MESES_CORTO[m]} ${String(y).slice(2)}`,
+      ingreso: 0, egreso: 0, movs: 0,
+    });
     m++;
     if (m > 11) { m = 0; y++; }
   }
@@ -241,16 +254,19 @@ export function comentariosAuto(r, base) {
   return c;
 }
 
+// Devuelve el rango de claves AAAAMM del período pedido.
+// `mes` llega con el índice 0..11 del <select>; `trimestre` es 1..4.
 export function rangoDePeriodo(tipo, anio, trimestre, mes) {
   if (tipo === 'mensual') {
-    return { desde: anio * 100 + mes, hasta: anio * 100 + mes };
+    const k = claveDe(anio, mes);
+    return { desde: k, hasta: k };
   }
   if (tipo === 'trimestral') {
-    const a = (trimestre - 1) * 3;
-    return { desde: anio * 100 + a, hasta: anio * 100 + a + 2 };
+    const desde = claveDe(anio, (trimestre - 1) * 3);
+    const hasta = claveDe(anio, (trimestre - 1) * 3 + 2);
+    return { desde, hasta };
   }
-  // anual: 202601..202612 (comparable con el rango de cualquier otro período)
-  return { desde: anio * 100 + 1, hasta: anio * 100 + 11 };
+  return { desde: anio * 100 + 1, hasta: anio * 100 + 12 };
 }
 
 export function etiquetaPeriodo(tipo, anio, trimestre, mes) {

@@ -39,19 +39,19 @@ await page.evaluate(async (b64, nombre) => {
   inp.dispatchEvent(new Event('change', { bubbles: true }));
 }, b64, nombre);
 
-await page.waitForFunction(() => /Listo|Error/.test(document.getElementById('status').textContent), { timeout: 180000 });
+await page.waitForFunction(() => /movimientos leídos|No se pudo/.test(document.getElementById('status').textContent), { timeout: 180000 });
 console.log(modo, '|', await page.$eval('#status', (e) => e.textContent));
 
 await page.click(`.chip[data-tipo="${tipo}"]`);
 if (anexo) await page.click('#anexo');
 await page.click('#btnGenerar');
-await page.waitForFunction(() => !document.getElementById('btnDocx').disabled, { timeout: 120000 });
+await page.waitForFunction(() => /Vista previa lista|Error|otro período/.test(document.getElementById('genStatus').textContent), { timeout: 120000 });
 console.log('   KPIs:', await page.$$eval('.kpi .v', (els) => els.map((e) => e.textContent).join(' | ')));
 console.log('   gráficos en la vista previa:', await page.$$eval('.chartbox svg', (e) => e.length));
 await page.screenshot({ path: `${outDir}/preview-${modo}.png` });
 
 await page.click('#btnDocx');
-await page.waitForFunction(() => /descargado|Error/.test(document.getElementById('genStatus').textContent), { timeout: 180000 });
+await page.waitForFunction(() => /Informe generado|Error/.test(document.getElementById('genStatus').textContent), { timeout: 180000 });
 console.log('   ', await page.$eval('#genStatus', (e) => e.textContent));
 await new Promise((r) => setTimeout(r, 2500));
 console.log('   archivos:', fs.readdirSync(outDir).join(', '));
