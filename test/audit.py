@@ -51,6 +51,12 @@ def revisar(docx, clave, etiqueta):
         if j.startswith('Ingresos al almacén'): ing=num(f[1])
         if j.startswith('Egresos del almacén'): egr=num(f[1])
         if j.startswith('Resultado neto'): saldo=num(f[1])
+    # los ingresos totales del período se informan como suma de las tres corrientes
+    if ing is None and 'devolucion' in r:
+        partes = [f for f in filas_ if f and (f[0].startswith('Recepciones desde el Almacén Central')
+                  or f[0].startswith('Devoluciones de materiales') or f[0].startswith('Ingresos propios del almacén'))]
+        if len(partes) == 3:
+            ing = sum(num(p[1]) or 0 for p in partes)
     if ing is None or abs(ing-r['ing'])>1.0: errs.append(f"ingresos {ing} != {r['ing']}")
     if egr is None or abs(egr-r['egr'])>1.0: errs.append(f"egresos {egr} != {r['egr']}")
     # 2) tabla mensual: suma de filas de meses == totales
@@ -97,6 +103,42 @@ def revisar(docx, clave, etiqueta):
             errs.append('el anexo incluye ingresos (debe listar sólo salidas del almacén)')
         if abs(abs(importes[0]) - r['maxdet'][0][0])>1.0:
             errs.append(f"primer movimiento {importes[0]} != mayor {r['maxdet'][0]}")
+    # 4-bis) corrientes separadas: Paraná, devoluciones y propios (nunca mezclados)
+    if 'devolucion' in r:
+        vals = {}
+        for f in filas_:
+            j = ' '.join(f)
+            if j.startswith('Recepciones desde el Almacén Central de Paraná'):
+                vals['parana'] = num(f[1])
+            if j.startswith('Devoluciones de materiales al almacén'):
+                vals['dev'] = num(f[1])
+            if j.startswith('Ingresos propios del almacén'):
+                vals['propio'] = num(f[1])
+            if j.startswith('TOTAL DEVUELTO'):
+                vals['dev_total'] = num(f[1])
+        for k, esperado in (('parana', r['parana']['ing']), ('dev', r['devolucion']['ing']),
+                            ('propio', r['propio']['ing'])):
+            if vals.get(k) is None or abs(vals[k] - esperado) > 1.0:
+                errs.append(f'{k}: documento {vals.get(k)} != referencia {esperado}')
+        # la suma de corrientes debe cerrar con los ingresos del período
+        if r['devolucion']['mov'] > 0 and vals.get('dev_total') is None:
+            errs.append('falta la fila TOTAL DEVUELTO en la sección de devoluciones')
+        if r['devolucion']['mov'] > 0 and vals.get('dev_total') is not None \
+                and abs(vals['dev_total'] - r['devolucion']['ing']) > 1.0:
+            errs.append(f'TOTAL DEVUELTO {vals["dev_total"]} != {r["devolucion"]["ing"]}')
+        suma = sum(v for v in (vals.get('parana'), vals.get('dev'), vals.get('propio')) if v is not None)
+        if abs(suma - r['ing']) > 1.0:
+            errs.append(f'corrientes de ingreso ({suma:,.2f}) no cierran con ingresos ({r["ing"]:,.2f})')
+    # 4-ter) tabla 3.1: la fila TOTAL tiene las tres corrientes separadas
+    for f in filas_:
+        if len(f) == 7 and f[0] == 'TOTAL':
+            esperado = [r['parana']['ing'], r['devolucion']['ing'], r['propio']['ing'], r['egr']]
+            obtenido = [num(f[i]) for i in range(1, 5)]
+            for i, (a, b) in enumerate(zip(obtenido, esperado)):
+                if a is None or abs(a - b) > 1.0:
+                    errs.append(f'tabla 3.1 columna {i+1}: {a} != {b}')
+            break
+
     # 5) sección Paraná: total ingresado y que el ranking no la incluya
     par_ing=None; par_mov=None; rank_movs=None
     for i,f in enumerate(filas_):
@@ -112,9 +154,12 @@ def revisar(docx, clave, etiqueta):
             errs.append(f"movimientos Paraná {par_mov} != {r['parana']['mov']}")
         if rank_movs and num(rank_movs) != r['parana']['almacen_mov']:
             errs.append(f"movimientos del almacén {rank_movs} != {r['parana']['almacen_mov']}")
-        # coherencia: almacén + Paraná = total del período
-        if r['parana']['mov'] + r['parana']['almacen_mov'] != r['mov']:
-            errs.append('las cuentas de movimientos no cierran con el total')
+        # coherencia: Paraná + devoluciones + propios = total del período
+        movs_dev = r.get('devolucion', {}).get('mov', 0)
+        if r['parana']['mov'] + movs_dev + r['parana']['almacen_mov'] != r['mov']:
+            errs.append(
+                f"las cuentas de movimientos no cierran: {r['parana']['mov']} + {movs_dev} + "
+                f"{r['parana']['almacen_mov']} != {r['mov']}")
         # el ranking del almacén no puede incluir artículos con importes de tránsito:
         # ningún monto del ranking puede superar el total movilizado sin tránsito
         resto = r['ing'] - r['parana']['ing']

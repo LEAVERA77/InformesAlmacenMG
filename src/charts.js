@@ -40,7 +40,7 @@ function ejeY(w, x, y0, y1, max) {
 }
 
 // --- 1. Barras agrupadas ingreso / egreso por mes ---------------------------
-export function chartSerieMensual(serie, { width = 900, height = 360 } = {}) {
+export function chartSerieMensual(serie, { width = 1000, height = 380 } = {}) {
   // Tres corrientes de ingreso separadas (nunca sumadas entre sí) y los egresos:
   // 1) recepciones desde el Almacén Central de Paraná, 2) devoluciones de materiales,
   // 3) ingresos propios del almacén, 4) egresos.
@@ -70,11 +70,13 @@ export function chartSerieMensual(serie, { width = 900, height = 360 } = {}) {
       const x = cx - (bw * series.length) / 2 + k * bw;
       s += `<rect x="${x.toFixed(1)}" y="${(m.t + h - hh).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${hh.toFixed(1)}" fill="${sf.color}"/>`;
     });
-    // se rotula el valor del egreso y, si no hay egresos, el de Paraná
+    // se rotula el egreso (o el ingreso desde Paraná si no hubo egresos); con
+    // muchos meses las etiquetas se escalonan en dos niveles para no superponerse
     const valorTxt = d.egreso > 0 ? d.egreso : d.parana;
     if (valorTxt > 0) {
       const hh = (valorTxt / max) * h;
-      s += `<text x="${cx.toFixed(1)}" y="${(m.t + h - hh - 5).toFixed(1)}" font-size="9" fill="#41505e" text-anchor="middle">${fmtCorto(valorTxt)}</text>`;
+      const nivel = serie.length > 6 ? (i % 2) * 11 : 0;
+      s += `<text x="${cx.toFixed(1)}" y="${(m.t + h - hh - 6 - nivel).toFixed(1)}" font-size="9" fill="#41505e" text-anchor="middle">${fmtCorto(valorTxt)}</text>`;
     }
     s += `<text x="${cx.toFixed(1)}" y="${m.t + h + 16}" font-size="10" fill="#41505e" text-anchor="middle">${esc(d.etiqueta)}</text>`;
   });

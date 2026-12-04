@@ -39,11 +39,15 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
 ## Qué incluye el informe
 
 - Portada con identificación del período, almacén, organización y fecha de emisión.
-- Resumen ejecutivo: tarjetas de ingresos / egresos / saldo / movimientos, tabla de indicadores
-  (incluye promedio mensual y relación egreso/ingreso).
+- Resumen ejecutivo: tarjetas con las corrientes **separadas** (desde Paraná, devoluciones,
+  egresos, saldo y movimientos) y tabla de indicadores con recepciones de Paraná, devoluciones,
+  ingresos propios y egresos (incluye promedio mensual y relación egreso/ingreso).
+- **Tres corrientes de ingreso que nunca se mezclan**: recepciones desde el Almacén Central de
+  Paraná, devoluciones de materiales al almacén y recepciones propias del almacén.
 - Conclusiones automáticas redactadas en base a los datos del período.
 - Análisis gráfico:
-  1. Evolución mensual de ingresos y egresos.
+  1. Evolución mensual con las tres corrientes de ingreso separadas (desde Paraná, devoluciones,
+     ingresos propios) y los egresos.
   2. Saldo acumulado del período.
   3. Distribución por tipo de transacción (dona) **sólo de los movimientos propios del
      almacén**: las recepciones desde Paraná no entran en este gráfico.
@@ -61,6 +65,8 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
   Almacén Central de Paraná y se informan por separado para no distorsionar el análisis de
   consumo. La sección trae indicadores (importe, cantidad, participación en los ingresos,
   movimientos propios del almacén), su propio gráfico top 5 y la tabla de materiales recibidos.
+- **3.7. Devoluciones de materiales al almacén**: los ingresos por “Devolucion Gasto” se informan
+  aparte (no son recepciones de Paraná): indicadores, total devuelto y detalle por material.
 - **3.6. Ranking de materiales movilizados del almacén** (30 materiales, por monto total):
   excluye el tránsito desde Paraná, porque esos materiales no se consumen en la zona.
 - **3.4. Movimiento por ubicación geográfica**: las áreas 1551-María Grande, 1554-Santa Elena,
@@ -68,8 +74,8 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
   asignada, código `0000-No Aplicable`) se muestran como *Sin ubicación (recepción desde Paraná)*
   y se detallan en el punto 3.5.
 - Anexo opcional con las **20 salidas de mayor importe** del período (consumos, proyectos, obras,
-  devoluciones, ventas y materiales para EMPAS), ordenadas por Total de mayor a menor; entran
-  completas en una página. **No incluye las recepciones desde Paraná**, que están en el punto 3.5.
+  ventas y materiales para EMPAS), ordenadas por Total de mayor a menor; entran completas en una
+  página. **No incluye recepciones desde Paraná ni devoluciones**, que están en los puntos 3.5 y 3.7.
 - Encabezado en todas las páginas: **Almacén María Grande - ENERSA - (mes / trimestre / año)**.
 - Pie de página con numeración: **Página X de Y**.
 

@@ -27,16 +27,24 @@ for page in d:
         regs.append({'m': mm, 'art': ws[0][4], 'tot': round(tot, 2), 'cant': cant, 'tipo': tipo})
 
 TRANSITO = ('rcpcion trnsto', 'recepcion trnsto', 'trnsto slctud', 'recepcion en transito', 'rcpcion en transito')
-def es_transito(r):
+def norm_txt(t):
     import unicodedata
-    t = ''.join(c for c in unicodedata.normalize('NFD', r['tipo'].lower()) if unicodedata.category(c) != 'Mn')
-    return any(k in t for k in TRANSITO)
+    return ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if unicodedata.category(c) != 'Mn')
+
+def es_transito(r):
+    return any(k in norm_txt(r['tipo']) for k in TRANSITO)
+
+def es_devolucion(r):
+    return (not es_transito(r)) and 'devolucion' in norm_txt(r['tipo'])
 
 def agg(rs):
     ing = sum(r['tot'] for r in rs if r['tot'] >= 0)
     egr = sum(-r['tot'] for r in rs if r['tot'] < 0)
     # ranking del almacén: excluye los ingresos por tránsito desde Paraná
-    almacen = [r for r in rs if not es_transito(r)]
+    # movimientos propios: sin tránsito de Paraná y sin devoluciones
+    almacen = [r for r in rs if not es_transito(r) and not es_devolucion(r)]
+    devol = [r for r in rs if es_devolucion(r)]
+    dev_ing = sum(r['tot'] for r in devol if r['tot'] >= 0)
     art_monto = collections.defaultdict(float)
     for r in almacen:
         art_monto[r['art']] += abs(r['tot'])
@@ -61,7 +69,25 @@ def agg(rs):
             'top': top_par,
             'almacen_mov': len(almacen),
         },
+        'devolucion': {'mov': len(devol), 'ing': round(dev_ing, 2)},
+        'propio': {'ing': round(sum(r['tot'] for r in almacen if r['tot'] >= 0), 2)},
+        'serie': {},  # se completa abajo (por mes)
     }
+
+# serie mensual por corrientes (para auditar el gráfico y la tabla 3.1)
+def serie(rs):
+    out = {}
+    for r in rs:
+        m = r['m']
+        d = out.setdefault(m, {'parana': 0.0, 'devolucion': 0.0, 'propio': 0.0, 'egreso': 0.0, 'movs': 0})
+        if r['tot'] >= 0:
+            if es_transito(r): d['parana'] += r['tot']
+            elif es_devolucion(r): d['devolucion'] += r['tot']
+            else: d['propio'] += r['tot']
+        else:
+            d['egreso'] += -r['tot']
+        d['movs'] += 1
+    return {k: {kk: round(vv, 2) for kk, vv in v.items()} for k, v in out.items()}
 
 bym = collections.defaultdict(list)
 for r in regs:
@@ -73,5 +99,16 @@ for m in orden:
 for i, t in enumerate(['T1', 'T2', 'T3', 'T4']):
     out['trimestral-' + t] = agg([r for m in orden[i*3:i*3+3] for r in bym[m]])
 out['anual'] = agg(regs)
+for k, v in out.items():
+    if not isinstance(v, dict) or 'parana' not in v:
+        continue
+    if k.startswith('mensual-'):
+        v['serie'] = serie(bym[k.split('-', 1)[1]])
+    elif k.startswith('trimestral-'):
+        t = k.split('-', 1)[1]
+        meses = orden[(int(t[1]) - 1) * 3:(int(t[1]) - 1) * 3 + 3]
+        v['serie'] = serie([r for m in meses for r in bym[m]])
+    else:
+        v['serie'] = serie(regs)
 json.dump(out, open('/tmp/ref-periodos.json', 'w'), ensure_ascii=False)
 print('referencia generada:', len(regs), 'movimientos,', len(out), 'períodos')
