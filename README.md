@@ -65,8 +65,9 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
   1555-Bovril, 1552-Viale y 1553-Hernandarias; las recepciones de Paraná (que no tienen área
   asignada, código `0000-No Aplicable`) se muestran como *Sin ubicación (recepción desde Paraná)*
   y se detallan en el punto 3.5.
-- Anexo opcional con los **20 movimientos de mayor importe** del período, ordenados por Total
-  de mayor a menor (entra completo en una página).
+- Anexo opcional con las **20 salidas de mayor importe** del período (consumos, proyectos, obras,
+  devoluciones, ventas y materiales para EMPAS), ordenadas por Total de mayor a menor; entran
+  completas en una página. **No incluye las recepciones desde Paraná**, que están en el punto 3.5.
 - Encabezado en todas las páginas: **Almacén María Grande - ENERSA - (mes / trimestre / año)**.
 - Pie de página con numeración: **Página X de Y**.
 

@@ -41,7 +41,9 @@ def agg(rs):
     for r in almacen:
         art_monto[r['art']] += abs(r['tot'])
     top = sorted(art_monto.items(), key=lambda x: -x[1])[:5]
-    maxdet = sorted(((abs(r['tot']), r['art'], r['tot']) for r in rs), reverse=True)[:3]
+    # anexo del informe: sólo salidas propias del almacén (sin el tránsito de Paraná)
+    maxdet = sorted(((abs(r['tot']), r['art'], r['tot']) for r in almacen if r['tot'] < 0),
+                    reverse=True)[:3]
     # sección Paraná
     transito = [r for r in rs if es_transito(r)]
     par_ing = sum(r['tot'] for r in transito if r['tot'] >= 0)

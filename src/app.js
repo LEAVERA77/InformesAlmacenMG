@@ -2,7 +2,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { extractMovimientos, MESES_NOMBRE, MESES_CORTO } from './extract.js';
 import {
   filtrar, construirResumen, comentariosAuto, rangoDePeriodo, etiquetaPeriodo, periodoLargo,
-  money, money0, num, serieMensual, totales,
+  money, money0, num, serieMensual, totales, esRecepcionParana,
 } from './aggregate.js';
 import {
   chartSerieMensual, chartTorta, chartBarrasHoriz, chartSaldoAcumulado, svgAPng,
@@ -338,8 +338,11 @@ async function descargarDocx() {
           archivo: estado.archivo ? estado.archivo.name : '',
         },
         incluirDetalle: $('anexo').checked,
-        // detalle ordenado por importe (de mayor a menor) y limitado a 30 filas
-        detalle: [...estado.movsPeriodo].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)),
+        // detalle: sólo las salidas propias del almacén (se excluyen las recepciones
+        // desde el Almacén Central de Paraná), ordenadas por importe de mayor a menor
+        detalle: estado.movsPeriodo
+          .filter((m) => !esRecepcionParana(m) && m.total < 0)
+          .sort((a, b) => Math.abs(b.total) - Math.abs(a.total)),
         limiteDetalle: 20,
       },
     });

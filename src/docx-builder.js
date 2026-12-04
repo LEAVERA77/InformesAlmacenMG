@@ -567,16 +567,18 @@ export async function construirDocx({ resumen, charts, opciones }) {
     )
   );
 
-  // ---- anexo -------------------------------------------------------------
+  // ---- anexo de salidas del almacén --------------------------------------
   if (incluirDetalle && detalle && detalle.length) {
     const tope = limiteDetalle > 0 ? Math.min(limiteDetalle, 20) : 0;
     const filas = tope > 0 ? detalle.slice(0, tope) : detalle;
-    cuerpo.push(h1('4. Anexo – Detalle de movimientos', { salto: true }));
+    cuerpo.push(h1('4. Anexo – Detalle de salidas del almacén', { salto: true }));
     cuerpo.push(
       p(
-        `Se listan los ${num(filas.length)} movimientos de mayor importe del período ` +
-        `(de ${num(detalle.length)} totales), ordenados por Total de mayor a menor. ` +
-        'Los importes negativos corresponden a egresos del almacén.',
+        `Se listan los ${num(filas.length)} movimientos de mayor importe entre las ` +
+        `${num(detalle.length)} salidas del almacén del período (consumos, proyectos, obras, ` +
+        'devoluciones, ventas y materiales para EMPAS), ordenados por Total de mayor a menor. ' +
+        'No se incluyen las recepciones provenientes del Almacén Central de Paraná, ' +
+        'que se informan en el punto 3.5.',
         { size: 17, italics: true, color: GRIS, after: 140 }
       )
     );

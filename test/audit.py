@@ -93,6 +93,8 @@ def revisar(docx, clave, etiqueta):
         importes=[num(f[5]) for f in anexo]
         if [abs(v) for v in importes] != sorted([abs(v) for v in importes], reverse=True):
             errs.append('anexo no ordenado por Total')
+        if any(v > 0 for v in importes):
+            errs.append('el anexo incluye ingresos (debe listar sólo salidas del almacén)')
         if abs(abs(importes[0]) - r['maxdet'][0][0])>1.0:
             errs.append(f"primer movimiento {importes[0]} != mayor {r['maxdet'][0]}")
     # 5) sección Paraná: total ingresado y que el ranking no la incluya
