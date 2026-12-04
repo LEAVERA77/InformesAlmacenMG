@@ -47,8 +47,9 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
   2. Saldo acumulado del período.
   3. Distribución por tipo de transacción (dona).
   4. Egresos por centro de costo.
-  5. Top 10 artículos por monto movilizado.
-  6. Top 10 artículos por cantidad.
+  5. Top 10 artículos por monto movilizado (nombre completo en hasta dos líneas,
+     código del artículo y valor al final de cada barra).
+  6. Top 10 artículos por cantidad, con el mismo formato legible en A4.
 - Detalle por período: movimiento mensual, tipo de transacción, centro de costo, ubicación
   geográfica, ranking de artículos y unidades de medida. **Todas las tablas incluyen su fila de
   totales** (ingresos, egresos, cantidad y movimientos según corresponda).

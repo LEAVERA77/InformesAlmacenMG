@@ -76,6 +76,8 @@ for (const p of [
     console.log('\n  conclusiones:');
     r.comentarios.forEach((c) => console.log('   -', c));
     fs.writeFileSync('/tmp/preview-serie.svg', svgs.serie);
+    fs.writeFileSync('/tmp/preview-top.svg', chartBarrasHoriz(r.topMonto, { tituloTxt: 'Top 10 artículos por monto movilizado' }));
+    fs.writeFileSync('/tmp/preview-cant.svg', chartBarrasHoriz(r.topCant, { campo: 'cantidad', unidad: 'u', tituloTxt: 'Top 10 artículos por cantidad' }));
     fs.writeFileSync('/tmp/preview-torta.svg', svgs.torta);
     fs.writeFileSync('/tmp/preview-centro.svg', svgs.centro);
     fs.writeFileSync('/tmp/preview-saldo.svg', svgs.saldo);

@@ -23,13 +23,12 @@ function svgOpen(w, h) {
 
 function titulo(w, texto, sub) {
   return (
-    `<text x="0" y="18" font-size="15" font-weight="bold" fill="#12365b">${esc(texto)}</text>` +
-    (sub ? `<text x="0" y="36" font-size="11" fill="#66707a">${esc(sub)}</text>` : '')
+    `<text x="0" y="20" font-size="17" font-weight="bold" fill="#12365b">${esc(texto)}</text>` +
+    (sub ? `<text x="0" y="42" font-size="13" fill="#66707a">${esc(sub)}</text>` : '')
   );
 }
 
 function ejeY(w, x, y0, y1, max) {
-  // 5 líneas guía
   let out = '';
   for (let i = 0; i <= 4; i++) {
     const v = (max / 4) * i;
@@ -62,7 +61,6 @@ export function chartSerieMensual(serie, { width = 900, height = 340 } = {}) {
     s += `<text x="${cx.toFixed(1)}" y="${m.t + h + 16}" font-size="10" fill="#41505e" text-anchor="middle">${esc(d.etiqueta)}</text>`;
   });
   s += `<line x1="${m.l}" y1="${m.t + h}" x2="${m.l + w}" y2="${m.t + h}" stroke="#9aa7b4"/>`;
-  // leyenda
   const ly = height - 12;
   s += `<rect x="${m.l}" y="${ly - 9}" width="11" height="11" fill="#0f4c81"/><text x="${m.l + 17}" y="${ly}" font-size="11" fill="#41505e">Ingresos</text>`;
   s += `<rect x="${m.l + 86}" y="${ly - 9}" width="11" height="11" fill="#e07b39"/><text x="${m.l + 103}" y="${ly}" font-size="11" fill="#41505e">Egresos</text>`;
@@ -72,7 +70,7 @@ export function chartSerieMensual(serie, { width = 900, height = 340 } = {}) {
 
 // --- 2. Torta / dona por tipo de transacción -------------------------------
 export function chartTorta(items, { width = 900, height = null, tituloTxt = 'Distribución por tipo de transacción' } = {}) {
-  if (!height) height = Math.max(300, 110 + items.length * 26);
+  if (!height) height = Math.max(300, 120 + items.length * 26);
   const datos = items
     .map((d) => ({ nombre: d.nombre, valor: d.ingreso + d.egreso }))
     .filter((d) => d.valor > 0)
@@ -99,7 +97,6 @@ export function chartTorta(items, { width = 900, height = null, tituloTxt = 'Dis
   });
   s += `<text x="${cx}" y="${cy - 4}" font-size="12" fill="#6b7785" text-anchor="middle">Total movilizado</text>`;
   s += `<text x="${cx}" y="${cy + 18}" font-size="17" font-weight="bold" fill="#12365b" text-anchor="middle">$${fmtCorto(total)}</text>`;
-  // leyenda a la derecha
   const lx = 340;
   const lh = Math.min(24, (height - 70) / Math.max(1, datos.length));
   const maxNombre = 46;
@@ -115,33 +112,113 @@ export function chartTorta(items, { width = 900, height = null, tituloTxt = 'Dis
   return s;
 }
 
-// --- 3. Barras horizontales ------------------------------------------------
-export function chartBarrasHoriz(items, { width = 900, height = null, tituloTxt = '', sub = '', campo = 'monto', unidad = '$' } = {}) {
-  const n = Math.min(items.filter((d) => d[campo] > 0).length, 10);
-  const h = height || Math.max(190, 78 + n * 30);
-  height = h;
-  let s = svgOpen(width, height);
-  s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
-  s += titulo(0, tituloTxt, sub);
+// --- 3. Barras horizontales (materiales) -----------------------------------
+// Pensado para leerse impreso: nombres completos en hasta dos líneas, código
+// del artículo debajo y valores grandes al final de cada barra. La altura de
+// cada fila se calcula según el texto, así nunca se superponen.
+export function chartBarrasHoriz(items, {
+  width = 780,
+  height = null,
+  tituloTxt = '',
+  sub = '',
+  campo = 'monto',
+  unidad = '$',
+  mostrarCodigo = true,
+} = {}) {
   const datos = items.filter((d) => d[campo] > 0).slice(0, 10);
-  if (!datos.length) {
-    return s + `<text x="${width / 2}" y="${height / 2}" font-size="13" fill="#98a2ad" text-anchor="middle">Sin datos</text></svg>`;
-  }
-  const max = Math.max(...datos.map((d) => d[campo]));
-  const x0 = 300;
-  const w = width - x0 - 90;
-  const bh = Math.min(24, (height - 70) / datos.length);
-  datos.forEach((d, i) => {
-    const y = 62 + i * bh;
-    let nombre = d.descripcion || d.nombre || d.articulo || '';
-    if (d.articulo) nombre = `${d.articulo} · ${nombre}`;
-    if (nombre.length > 42) nombre = `${nombre.slice(0, 41)}…`;
-    const bw = (d[campo] / max) * w;
-    s += `<text x="${x0 - 8}" y="${y + bh / 2 + 4}" font-size="10.5" fill="#33414f" text-anchor="end">${esc(nombre)}</text>`;
-    s += `<rect x="${x0}" y="${y + 2}" width="${bw.toFixed(1)}" height="${bh - 6}" fill="${PALETA[i % PALETA.length]}" rx="2"/>`;
-    const val = unidad === '$' ? `$${fmtCorto(d[campo])}` : `${fmtCorto(d[campo])}`;
-    s += `<text x="${(x0 + bw + 6).toFixed(1)}" y="${y + bh / 2 + 4}" font-size="10" fill="#41505e">${val}</text>`;
+
+  // 780 px de ancho insertados a 16,5 cm: 1 px ≈ 0,6 pt, así los 15 px del
+  // nombre equivalen a ~9 pt impresos (legible en A4)
+  const FS_NOMBRE = 15;
+  const FS_COD = 13;
+  const FS_VAL = 15;
+  const x0 = 400;
+  const anchoBarra = Math.max(140, width - x0 - 120);
+  const ALTO_BARRA = 23;
+  const SEPARACION = 15;
+  const TOPE = 66;
+
+  const anchoTexto = x0 - 20;
+
+  // corta el texto en como máximo dos líneas sin partir palabras
+  const enLineas = (texto, maxPx, fs) => {
+    const ancho = (t) => t.length * fs * 0.52; // estimación para Helvetica
+    const palabras = String(texto).split(/\s+/).filter(Boolean);
+    const lineas = [];
+    let act = '';
+    for (const p of palabras) {
+      const prueba = act ? `${act} ${p}` : p;
+      if (ancho(prueba) <= maxPx || !act) act = prueba;
+      else { lineas.push(act); act = p; }
+    }
+    if (act) lineas.push(act);
+    if (lineas.length > 2) {
+      const resto = lineas.slice(1).join(' ');
+      lineas.length = 1;
+      let segunda = '';
+      for (const p of resto.split(' ')) {
+        if (ancho(`${segunda} ${p}`) > maxPx - 14) break;
+        segunda = segunda ? `${segunda} ${p}` : p;
+      }
+      lineas.push(segunda ? `${segunda}...` : '...');
+    }
+    return lineas;
+  };
+
+  // 1º paso: preparar cada fila y su altura
+  const filas = datos.map((d) => {
+    const descripcion = (d.descripcion || d.nombre || '').trim();
+    const codigo = mostrarCodigo && d.articulo ? String(d.articulo) : '';
+    const lineas = enLineas(descripcion || codigo || '(sin descripción)', anchoTexto, FS_NOMBRE);
+    const altoTexto = lineas.length * (FS_NOMBRE + 4) + (codigo ? FS_COD + 6 : 0);
+    return {
+      d, codigo, lineas,
+      altoFila: Math.max(altoTexto, ALTO_BARRA) + SEPARACION,
+    };
   });
+
+  const altoTotal = filas.reduce((a, b) => a + b.altoFila, 0);
+  const h = height || TOPE + altoTotal + 12;
+
+  let s = svgOpen(width, h);
+  s += `<rect width="${width}" height="${h}" fill="#ffffff"/>`;
+  s += titulo(0, tituloTxt, sub);
+  if (!filas.length) {
+    return s + `<text x="${width / 2}" y="${h / 2}" font-size="16" fill="#98a2ad" text-anchor="middle">Sin datos</text></svg>`;
+  }
+
+  const max = Math.max(...datos.map((d) => d[campo]));
+
+  // 2º paso: dibujar
+  let y = TOPE;
+  filas.forEach((f, i) => {
+    const { d, codigo, lineas, altoFila } = f;
+    const centro = y + altoFila / 2;
+    const yBarra = centro - ALTO_BARRA / 2;
+    const altoTexto = lineas.length * (FS_NOMBRE + 4) + (codigo ? FS_COD + 6 : 0);
+
+    if (i % 2 === 0) {
+      s += `<rect x="6" y="${(y + 2).toFixed(1)}" width="${width - 12}" height="${(altoFila - 4).toFixed(1)}" fill="#f6f9fc" rx="4"/>`;
+    }
+
+    const yTexto = centro - altoTexto / 2 + FS_NOMBRE;
+    lineas.forEach((linea, k) => {
+      const yy = yTexto + k * (FS_NOMBRE + 4);
+      s += `<text x="${x0 - 14}" y="${yy.toFixed(1)}" font-size="${FS_NOMBRE}" fill="#1d2733" text-anchor="end">${esc(linea)}</text>`;
+    });
+    if (codigo) {
+      const yy = yTexto + lineas.length * (FS_NOMBRE + 4) + 3;
+      s += `<text x="${x0 - 14}" y="${yy.toFixed(1)}" font-size="${FS_COD}" fill="#6b7785" text-anchor="end">${esc(codigo)}</text>`;
+    }
+
+    const bw = Math.max(2, (d[campo] / max) * anchoBarra);
+    s += `<rect x="${x0}" y="${yBarra.toFixed(1)}" width="${bw.toFixed(1)}" height="${ALTO_BARRA}" fill="${PALETA[i % PALETA.length]}" rx="3"/>`;
+    const val = unidad === '$' ? `$ ${fmtCorto(d[campo])}` : fmtCorto(d[campo]);
+    s += `<text x="${(x0 + bw + 8).toFixed(1)}" y="${(yBarra + ALTO_BARRA / 2 + 5).toFixed(1)}" font-size="${FS_VAL}" font-weight="bold" fill="#33414f">${val}</text>`;
+
+    y += altoFila;
+  });
+
   s += '</svg>';
   return s;
 }

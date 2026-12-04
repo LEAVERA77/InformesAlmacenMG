@@ -43,6 +43,7 @@ const p = (text, opts = {}) =>
 
 const h1 = (text) =>
   new Paragraph({
+    keepNext: true, // el título no queda solo al pie de la página
     spacing: { before: 260, after: 120 },
     border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: AZUL } },
     children: [new TextRun({ text, bold: true, size: 28, color: AZUL, font: FUENTE })],
@@ -50,6 +51,7 @@ const h1 = (text) =>
 
 const h2 = (text) =>
   new Paragraph({
+    keepNext: true, // el título viaja junto con el gráfico o la tabla que sigue
     spacing: { before: 200, after: 80 },
     children: [new TextRun({ text, bold: true, size: 23, color: '12365B', font: FUENTE })],
   });
@@ -309,7 +311,6 @@ export async function construirDocx({ resumen, charts, opciones }) {
     cuerpo.push(imagen(charts.centro));
   }
   if (charts.topMonto) {
-    cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
     cuerpo.push(h2('2.5. Artículos de mayor impacto económico'));
     cuerpo.push(imagen(charts.topMonto));
   }
