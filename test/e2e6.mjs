@@ -1,8 +1,13 @@
+// Prueba punta a punta en un navegador real: sube el PDF, genera la vista previa
+// y descarga el DOCX.  Uso: node test/e2e6.mjs [mensual|trimestral|anual] [anexo] [pdf]
 import puppeteer from 'puppeteer';
 import fs from 'node:fs';
 const outDir = '/tmp/out'; fs.mkdirSync(outDir, {recursive:true});
 const tipo = process.argv[2] || 'anual';
 const anexo = process.argv[3] === 'anexo';
+const pdfFuente = process.argv[4] || 'examples/Informe Almacén- Diciembre 04-2026.pdf';
+const pdfTmp = 'docs/__prueba.pdf';
+fs.copyFileSync(pdfFuente, pdfTmp);
 const browser = await puppeteer.launch({ args: ['--no-sandbox'] });
 const page = await browser.newPage();
 await page.setViewport({width:1300,height:1100});
@@ -13,7 +18,7 @@ await client.send('Page.setDownloadBehavior', { behavior:'allow', downloadPath: 
 await page.goto('http://127.0.0.1:8123/', { waitUntil:'networkidle2' });
 await new Promise(r=>setTimeout(r,600));
 await page.evaluate(async () => {
-  const buf = await (await fetch('test.pdf')).arrayBuffer();
+  const buf = await (await fetch('__prueba.pdf')).arrayBuffer();
   const f = new File([buf], 'Informe Almacén- Diciembre 04-2026.pdf', {type:'application/pdf'});
   const dt = new DataTransfer(); dt.items.add(f);
   const inp = document.getElementById('file'); inp.files = dt.files;
@@ -35,3 +40,4 @@ await new Promise(r=>setTimeout(r,3000));
 console.log('files:', fs.readdirSync(outDir).join(', '));
 if (errs.length) console.log('ERRORES:', errs.slice(0,6));
 await browser.close();
+fs.rmSync(pdfTmp, { force: true });
