@@ -22,6 +22,8 @@ configurarWorker();
 const $ = (id) => document.getElementById(id);
 
 const estado = {
+  docxBlob: null,
+  docxNombre: '',
   movimientos: null,
   archivo: null,
   tipo: 'mensual',
@@ -46,6 +48,7 @@ async function procesarArchivo(file) {
   $('warnings').innerHTML = '';
   $('barWrap').classList.remove('hidden');
   $('status').textContent = `Leyendo ${file.name} (${formatBytes(file.size)})…`;
+  $('genStatus').textContent = 'Paso 2 de 2 · Primero generá la vista previa para habilitar la descarga.';
 
   try {
     configurarWorker(); // refuerzo: el worker viaja inline en index.html
@@ -66,7 +69,8 @@ async function procesarArchivo(file) {
     }
     estado.movimientos = movimientos;
     $('status').textContent =
-      `Listo: ${num(movimientos.length)} movimientos leídos de ${paginas} páginas en ${seg} s.`;
+      `✔ ${num(movimientos.length)} movimientos leídos de ${paginas} páginas en ${seg} s. ` +
+      'Elegí el período y presioná “Generar vista previa”.';
     if (estado.movimientos.length > 3000) {
       avisos.push('Con más de 3.000 movimientos el anexo de detalle puede ocupar cientos de páginas en Word.');
     }
@@ -77,7 +81,7 @@ async function procesarArchivo(file) {
     $('btnGenerar').disabled = false;
   } catch (e) {
     console.error(e);
-    $('status').textContent = 'Error al procesar el PDF.';
+    $('status').textContent = '✖ No se pudo leer el PDF.';
     $('warnings').innerHTML = `<div class="warn">${e.message || e}</div>`;
   }
 }
@@ -206,7 +210,8 @@ async function generar() {
     const { r, movs, tipo, anio, mes, trim } = calcular();
     if (!r.movimientos) {
       $('preview').innerHTML = `<section class="card"><div class="warn">No hay movimientos registrados en el período seleccionado (${r.periodo}). Elegí otro mes, trimestre o año.</div></section>`;
-      $('genStatus').textContent = '';
+      $('genStatus').textContent = 'Elegí otro período: no hay movimientos en el seleccionado.';
+      $('btnDocx').disabled = true;
       return;
     }
     estado.resumen = r;
@@ -232,22 +237,54 @@ async function generar() {
     estado.chartsSvg = svg;
     renderPreview(r, svg);
     $('btnDocx').disabled = false;
-    $('genStatus').textContent = '';
+    $('genStatus').textContent = '✔ Vista previa lista. Ya podés descargar el informe en Word.';
     $('preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
-    $('genStatus').textContent = `Error: ${e.message}`;
+    $('genStatus').textContent = `✖ Error al generar la vista previa: ${e.message}`;
   } finally {
     $('btnGenerar').disabled = false;
   }
 }
 
+function guardarBlob(blob, nombre) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  a.rel = 'noopener';
+  a.target = '_self';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function ofrecerDescargaManual(blob, nombre) {
+  estado.docxBlob = blob;
+  estado.docxNombre = nombre;
+  const caja = $('descargaManual');
+  const btn = $('btnGuardar');
+  btn.disabled = false;
+  caja.style.display = 'block';
+  caja.classList.remove('hidden');
+  caja.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 async function descargarDocx() {
-  if (!estado.resumen || estado.generando) return;
+  if (estado.generando) return;
+  if (!estado.resumen) {
+    $('genStatus').textContent =
+      '⚠ Todavía no hay informe generado: presioná primero “Generar vista previa”.';
+    return;
+  }
   estado.generando = true;
   $('btnDocx').disabled = true;
-  $('genStatus').textContent = 'Preparando gráficos e informe Word…';
+  $('genStatus').textContent = 'Armando los gráficos y el documento Word…';
+  const esperar = () => new Promise((r) => setTimeout(r, 30));
   try {
+    await esperar();
     const svg = estado.chartsSvg;
     const charts = {
       serie: await svgAPng(svg.serie),
@@ -278,19 +315,19 @@ async function descargarDocx() {
         limiteDetalle: 0,
       },
     });
-    const nombre = `Informe Almacen ${estado.sel.tipo} - ${estado.resumen.periodo.replace(/\s/g, ' ')}.docx`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nombre;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    $('genStatus').textContent = `Informe descargado: ${nombre}`;
+    const nombre = `Informe Almacen ${estado.sel.tipo} - ${estado.resumen.periodo}.docx`;
+    estado.docxBlob = blob;
+    estado.docxNombre = nombre;
+    guardarBlob(blob, nombre);
+    $('genStatus').textContent =
+      `✔ Informe generado (${formatBytes(blob.size)}): ${nombre}. Si el navegador no lo guardó, ` +
+      'usá el botón “Guardar informe DOCX” que aparece abajo.';
+    // el navegador no informa si el guardado se concreto: se deja el boton
+    // disponible por si el archivo no aparecio en Descargas.
+    ofrecerDescargaManual(blob, nombre);
   } catch (e) {
     console.error(e);
-    $('genStatus').textContent = `Error al generar el DOCX: ${e.message}`;
+    $('genStatus').textContent = `✖ Error al generar el DOCX: ${e.message}`;
   } finally {
     estado.generando = false;
     $('btnDocx').disabled = false;
@@ -324,3 +361,6 @@ $('tipoChips').addEventListener('click', (e) => {
 $('anio').addEventListener('change', () => { if (estado.movimientos) actualizarMeses(); });
 $('btnGenerar').addEventListener('click', generar);
 $('btnDocx').addEventListener('click', descargarDocx);
+$('btnGuardar').addEventListener('click', () => {
+  if (estado.docxBlob) guardarBlob(estado.docxBlob, estado.docxNombre);
+});

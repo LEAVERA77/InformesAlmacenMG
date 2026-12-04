@@ -1,0 +1,31 @@
+// Igual que e2e-descarga pero abriendo index.html con file:// (doble clic)
+import puppeteer from 'puppeteer';
+import fs from 'node:fs';
+const outDir = '/tmp/out-file';
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+const b = await puppeteer.launch({ args: ['--no-sandbox', '--allow-file-access-from-files'] });
+const p = await b.newPage();
+const c = await p.createCDPSession();
+await c.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: outDir });
+await p.goto('file:///home/user/repo/index.html', { waitUntil: 'load' });
+await new Promise((r) => setTimeout(r, 500));
+const b64 = fs.readFileSync('examples/Informe Almacén- Diciembre 04-2026.pdf').toString('base64');
+await p.evaluate(async (b64) => {
+  const bin = atob(b64); const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const dt = new DataTransfer();
+  dt.items.add(new File([arr], 'informe.pdf', { type: 'application/pdf' }));
+  const inp = document.getElementById('file'); inp.files = dt.files;
+  inp.dispatchEvent(new Event('change', { bubbles: true }));
+}, b64);
+await p.waitForFunction(() => /movimientos leídos|No se pudo/.test(document.getElementById('status').textContent), { timeout: 180000 });
+await p.click('.chip[data-tipo="anual"]');
+await p.click('#btnGenerar');
+await p.waitForFunction(() => /Vista previa lista/.test(document.getElementById('genStatus').textContent), { timeout: 120000 });
+await p.click('#btnDocx');
+await p.waitForFunction(() => /Informe generado|Error/.test(document.getElementById('genStatus').textContent), { timeout: 180000 });
+console.log('file:// ->', await p.$eval('#genStatus', (e) => e.textContent.slice(0, 120)));
+await new Promise((r) => setTimeout(r, 4000));
+console.log('descargas:', fs.readdirSync(outDir));
+await b.close();

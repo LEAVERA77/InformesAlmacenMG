@@ -23,8 +23,14 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
    - `Informe por tipo de Transacción - <período>.pdf` (detalle resumido).
 2. **Elegí el tipo de informe**: Mensual, Trimestral o Anual, y el año / mes / trimestre.
 3. Completá empresa, almacén y responsable (opcional) y definí si querés el anexo con el detalle.
-4. **Generar vista previa** para ver KPIs y gráficos en pantalla.
+4. **Generar vista previa** para ver KPIs y gráficos en pantalla (este paso es obligatorio: hasta
+   que no se genera la vista previa, el botón de descarga queda deshabilitado).
 5. **Descargar informe DOCX** → se baja el informe listo para Word.
+
+> **¿No descarga?** Después de generar el informe aparece abajo el botón **“Guardar informe DOCX”**:
+> usalo si el navegador bloqueó la descarga automática (Chrome muestra un aviso de “descargas
+> bloqueadas” en la barra de direcciones y hay que permitirlas). También verificá que abriste la
+> versión actual: el pie de página de la app muestra `v1.1`.
 
 ## Qué incluye el informe
 

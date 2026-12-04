@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="version" content="v1.1" />
 <meta name="description" content="Generador de informes de almacén (mensual, trimestral y anual) en formato Word a partir del PDF de movimientos." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f4c81'/%3E%3Ctext x='32' y='42' font-family='Helvetica,Arial' font-size='26' font-weight='bold' fill='white' text-anchor='middle'%3EMG%3C/text%3E%3C/svg%3E" />
 <title>Informes Almacén MG · Generador de informes mensual, trimestral y anual</title>
@@ -69,7 +70,8 @@
   }
   .primary{background:var(--azul);color:#fff}
   .primary:hover{background:#0c3f6c}
-  .primary:disabled{background:#a9bccd;cursor:not-allowed}
+  .primary:disabled{background:#b8c6d4;cursor:not-allowed;opacity:.9}
+  .primary:disabled:hover{background:#b8c6d4}
   .secondary{background:#eef3f8;color:var(--azul-osc);border:1px solid var(--borde)}
   .secondary:hover{background:#e3ecf5}
   .bar{height:8px;background:#e6edf4;border-radius:99px;overflow:hidden;margin-top:12px}
@@ -125,7 +127,7 @@
       <input type="file" id="file" accept="application/pdf,.pdf" class="hidden" />
     </div>
     <div class="bar hidden" id="barWrap"><i id="bar"></i></div>
-    <div class="status" id="status">Esperando el archivo…</div>
+    <div class="status" id="status">Paso 1 de 2 · Esperando el PDF de movimientos…</div>
     <div id="warnings"></div>
   </section>
 
@@ -180,13 +182,19 @@
 
     <div class="row">
       <button class="primary" id="btnGenerar" disabled>Generar vista previa</button>
-      <button class="secondary" id="btnDocx" disabled>Descargar informe DOCX</button>
+      <button class="primary" id="btnDocx" disabled>Descargar informe DOCX</button>
     </div>
-    <div class="status" id="genStatus"></div>
+    <div class="status" id="genStatus">Paso 2 de 2 · Primero generá la vista previa para habilitar la descarga.</div>
   </section>
 
   <!-- PASO 3 -->
   <section id="preview"></section>
+
+  <div class="warn hidden" id="descargaManual" style="display:none">
+    <strong>El navegador bloqueó la descarga automática.</strong>
+    <p style="margin:6px 0 10px">Hacé clic en el botón para guardar el informe que ya está generado:</p>
+    <button class="primary" id="btnGuardar" disabled>Guardar informe DOCX</button>
+  </div>
 </main>
 
 <footer class="foot">
