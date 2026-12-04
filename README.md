@@ -40,9 +40,11 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
   5. Top 10 artículos por monto movilizado.
   6. Top 10 artículos por cantidad.
 - Detalle por período: movimiento mensual, tipo de transacción, centro de costo, ubicación
-  geográfica, ranking de artículos y unidades de medida.
+  geográfica, ranking de artículos y unidades de medida. **Todas las tablas incluyen su fila de
+  totales** (ingresos, egresos, cantidad y movimientos según corresponda).
 - Anexo opcional con el detalle movimiento por movimiento.
-- Encabezado y pie con numeración de páginas.
+- Encabezado en todas las páginas: **Almacén María Grande - ENERSA - (mes / trimestre / año)**.
+- Pie de página con numeración: **Página X de Y**.
 
 Los gráficos son SVG generados por la propia aplicación (sin librerías externas) y se incrustan en
 el DOCX como imágenes PNG, por lo que el Word queda autocontenido.

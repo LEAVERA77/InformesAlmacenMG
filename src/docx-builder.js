@@ -173,6 +173,11 @@ function kpiCards(r) {
   });
 }
 
+// fila de totales para las tablas: [etiqueta, ...valores alineados a la derecha]
+function filaTotales(valores) {
+  return ['TOTAL', ...valores];
+}
+
 const filaEtiqueta = (label, value) =>
   new TableRow({
     children: [
@@ -261,7 +266,14 @@ export async function construirDocx({ resumen, charts, opciones }) {
         ['Cantidad egresada', num(r.cantEgr), `${num(r.articulos)} artículos distintos`],
         ['Promedio mensual de egresos', `$ ${money(r.promedioMes.egresos)}`, `${r.mesesConDatos} mes(es) con movimiento`],
         ['Relación egreso / ingreso', `${r.ingresos ? ((r.egresos / r.ingresos) * 100).toFixed(1) : '0'}%`, 'Eficiencia de consumo'],
-      ]
+      ],
+      {
+        totales: [
+          'TOTALES DEL PERÍODO',
+          `$ ${money(r.ingresos)} / $ ${money(r.egresos)}`,
+          `${num(r.movimientos)} mov.`,
+        ],
+      }
     )
   );
 
@@ -349,7 +361,8 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
         { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
       ],
-      r.porTipo.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
+      r.porTipo.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)]),
+      { totales: filaTotales([`$ ${money0(r.ingresos)}`, `$ ${money0(r.egresos)}`, num(r.movimientos)]) }
     )
   );
 
@@ -363,7 +376,8 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
         { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
       ],
-      r.porCentro.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
+      r.porCentro.map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)]),
+      { totales: filaTotales([`$ ${money0(r.ingresos)}`, `$ ${money0(r.egresos)}`, num(r.movimientos)]) }
     )
   );
 
@@ -376,7 +390,14 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Egresos', ancho: 20, align: AlignmentType.RIGHT },
         { titulo: 'Mov.', ancho: 14, align: AlignmentType.RIGHT },
       ],
-      r.porUbic.slice(0, 25).map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)])
+      r.porUbic.slice(0, 25).map((x) => [x.nombre, `$ ${money0(x.ingreso)}`, `$ ${money0(x.egreso)}`, num(x.movs)]),
+      {
+        totales: filaTotales([
+          `$ ${money0(r.porUbic.reduce((a, b) => a + b.ingreso, 0))}`,
+          `$ ${money0(r.porUbic.reduce((a, b) => a + b.egreso, 0))}`,
+          num(r.porUbic.reduce((a, b) => a + b.movs, 0)),
+        ]),
+      }
     )
   );
 
@@ -391,7 +412,16 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Cantidad', ancho: 14, align: AlignmentType.RIGHT },
         { titulo: 'Monto', ancho: 18, align: AlignmentType.RIGHT },
       ],
-      r.topMonto.map((x) => [x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`])
+      r.topMonto.map((x) => [x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`]),
+      {
+        totales: [
+          `TOTAL TOP ${r.topMonto.length}`,
+          '',
+          '',
+          num(r.topMonto.reduce((a, b) => a + b.cantidad, 0)),
+          `$ ${money0(r.topMonto.reduce((a, b) => a + b.monto, 0))}`,
+        ],
+      }
     )
   );
 
@@ -403,7 +433,13 @@ export async function construirDocx({ resumen, charts, opciones }) {
         { titulo: 'Cantidad total', ancho: 30, align: AlignmentType.RIGHT },
         { titulo: 'Movimientos', ancho: 30, align: AlignmentType.RIGHT },
       ],
-      r.porUnidad.map((x) => [x.nombre, num(x.cantidad), num(x.movs)])
+      r.porUnidad.map((x) => [x.nombre, num(x.cantidad), num(x.movs)]),
+      {
+        totales: filaTotales([
+          num(r.porUnidad.reduce((a, b) => a + b.cantidad, 0)),
+          num(r.porUnidad.reduce((a, b) => a + b.movs, 0)),
+        ]),
+      }
     )
   );
 
@@ -438,7 +474,18 @@ export async function construirDocx({ resumen, charts, opciones }) {
           m.costo == null ? '—' : money0(m.costo),
           money0(m.total),
           (m.centro || '').slice(0, 4),
-        ])
+        ]),
+        {
+          totales: [
+            'TOTAL',
+            '',
+            '',
+            num(filas.reduce((a, b) => a + b.cantidad, 0)),
+            '',
+            money0(filas.reduce((a, b) => a + b.total, 0)),
+            '',
+          ],
+        }
       )
     );
   }
@@ -487,13 +534,12 @@ export async function construirDocx({ resumen, charts, opciones }) {
           default: new Header({
             children: [
               new Paragraph({
-                alignment: AlignmentType.RIGHT,
+                alignment: AlignmentType.CENTER,
                 border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'DDE4EB' } },
                 children: [
-                  new TextRun({
-                    text: `${cabecera.almacen || 'Almacén María Grande'} · Informe ${(cabecera.tipoInforme || 'mensual').toLowerCase()} · ${r.periodo}`,
-                    size: 15, color: GRIS, font: FUENTE,
-                  }),
+                  new TextRun({ text: `${cabecera.almacen || 'Almacén María Grande'} - `, size: 16, bold: true, color: AZUL, font: FUENTE }),
+                  new TextRun({ text: `${cabecera.empresa || 'ENERSA'} - `, size: 16, bold: true, color: AZUL, font: FUENTE }),
+                  new TextRun({ text: r.periodo, size: 16, bold: true, color: AZUL, font: FUENTE }),
                 ],
               }),
             ],
@@ -509,7 +555,7 @@ export async function construirDocx({ resumen, charts, opciones }) {
                 alignment: AlignmentType.CENTER,
                 children: [
                   new TextRun({ text: 'Página ', size: 15, color: GRIS, font: FUENTE }),
-                  new TextRun({ children: [PageNumber.CURRENT], size: 15, color: GRIS, font: FUENTE }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 16, bold: true, color: AZUL, font: FUENTE }),
                   new TextRun({ text: ' de ', size: 15, color: GRIS, font: FUENTE }),
                   new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 15, color: GRIS, font: FUENTE }),
                 ],

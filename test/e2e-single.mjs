@@ -8,6 +8,8 @@ const url = modo === 'file'
   ? 'file:///home/user/repo/index.html'
   : 'http://127.0.0.1:8080/index.html';
 const pdf = process.argv[3] || '/home/user/_wt/informe.pdf';
+const tipo = process.argv[4] || 'trimestral';
+const anexo = process.argv[5] === 'anexo';
 const outDir = '/tmp/out-single';
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
@@ -40,7 +42,8 @@ await page.evaluate(async (b64, nombre) => {
 await page.waitForFunction(() => /Listo|Error/.test(document.getElementById('status').textContent), { timeout: 180000 });
 console.log(modo, '|', await page.$eval('#status', (e) => e.textContent));
 
-await page.click('.chip[data-tipo="trimestral"]');
+await page.click(`.chip[data-tipo="${tipo}"]`);
+if (anexo) await page.click('#anexo');
 await page.click('#btnGenerar');
 await page.waitForFunction(() => !document.getElementById('btnDocx').disabled, { timeout: 120000 });
 console.log('   KPIs:', await page.$$eval('.kpi .v', (els) => els.map((e) => e.textContent).join(' | ')));
