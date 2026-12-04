@@ -311,11 +311,11 @@ export async function construirDocx({ resumen, charts, opciones }) {
     cuerpo.push(imagen(charts.centro));
   }
   if (charts.topMonto) {
-    cuerpo.push(h2('2.5. Artículos de mayor impacto económico'));
+    cuerpo.push(h2('2.5. Artículos de mayor impacto económico (top 5 por monto)'));
     cuerpo.push(imagen(charts.topMonto));
   }
   if (charts.topCant) {
-    cuerpo.push(h2('2.6. Artículos de mayor movimiento en cantidad'));
+    cuerpo.push(h2('2.6. Materiales con mayor cantidad movida (top 5) '));
     cuerpo.push(imagen(charts.topCant));
   }
 
@@ -407,19 +407,28 @@ export async function construirDocx({ resumen, charts, opciones }) {
   );
 
   cuerpo.push(new Paragraph({ pageBreakBefore: true, children: [] }));
-  cuerpo.push(h2('3.5. Ranking de artículos por monto movilizado'));
+  cuerpo.push(h2('3.5. Ranking de materiales por monto total movilizado'));
   cuerpo.push(
     tabla(
       [
-        { titulo: 'Artículo', ancho: 15 },
-        { titulo: 'Descripción', ancho: 45 },
-        { titulo: 'Un.', ancho: 8 },
-        { titulo: 'Cantidad', ancho: 14, align: AlignmentType.RIGHT },
-        { titulo: 'Monto', ancho: 18, align: AlignmentType.RIGHT },
+        { titulo: '#', ancho: 6, size: 17 },
+        { titulo: 'Artículo', ancho: 15, size: 17 },
+        { titulo: 'Descripción', ancho: 40, size: 17 },
+        { titulo: 'Un.', ancho: 7, size: 17 },
+        { titulo: 'Cantidad', ancho: 13, size: 17, align: AlignmentType.RIGHT },
+        { titulo: 'Monto total', ancho: 19, size: 17, align: AlignmentType.RIGHT },
       ],
-      r.topMonto.map((x) => [x.articulo, x.descripcion, x.unidad, num(x.cantidad), `$ ${money0(x.monto)}`]),
+      r.topMonto.map((x, i) => [
+        String(i + 1),
+        x.articulo,
+        x.descripcion,
+        x.unidad,
+        num(x.cantidad),
+        `$ ${money0(x.monto)}`,
+      ]),
       {
         totales: [
+          '',
           `TOTAL TOP ${r.topMonto.length}`,
           '',
           '',
@@ -455,8 +464,8 @@ export async function construirDocx({ resumen, charts, opciones }) {
     cuerpo.push(h1('4. Anexo – Detalle de movimientos'));
     cuerpo.push(
       p(
-        `Se listan ${num(filas.length)} de ${num(detalle.length)} movimientos del período. ` +
-        'Ordenados por fecha. Los importes negativos corresponden a egresos del almacén.',
+        `Se listan los ${num(filas.length)} movimientos de mayor importe del período (de ${num(detalle.length)} totales), ` +
+        'ordenados por Total de mayor a menor. Los importes negativos corresponden a egresos del almacén.',
         { size: 17, italics: true, color: GRIS, after: 140 }
       )
     );

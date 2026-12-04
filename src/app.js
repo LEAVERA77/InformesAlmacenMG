@@ -228,11 +228,12 @@ async function generar() {
         .sort((a, b) => b.monto - a.monto), {
         tituloTxt: 'Egresos por centro de costo', sub: 'Sólo consumos del período',
       }),
-      topMonto: chartBarrasHoriz(r.topMonto.map((x) => ({ ...x, monto: x.monto })), {
-        tituloTxt: 'Top 10 artículos por monto movilizado', sub: 'Valor absoluto de ingresos y egresos',
+      topMonto: chartBarrasHoriz(r.topMontoGrafico, {
+        tituloTxt: 'Top 5 artículos por monto movilizado', sub: 'Valor absoluto de ingresos y egresos (de mayor a menor)',
       }),
-      topCant: chartBarrasHoriz(r.topCant, {
-        tituloTxt: 'Top 10 artículos por cantidad', sub: 'Cantidades absolutas movidas', campo: 'cantidad', unidad: 'u',
+      topCant: chartBarrasHoriz(r.topMontoGrafico, {
+        tituloTxt: 'Top 5 artículos: monto y cantidad', sub: 'Mismo ranking por monto, con la cantidad movida',
+        campo: 'cantidad', unidad: 'u',
       }),
     };
     estado.chartsSvg = svg;
@@ -311,9 +312,9 @@ async function descargarDocx() {
           archivo: estado.archivo ? estado.archivo.name : '',
         },
         incluirDetalle: $('anexo').checked,
-        detalle: [...estado.movsPeriodo].sort((a, b) =>
-          a.fecha.y - b.fecha.y || a.fecha.m - b.fecha.m || a.fecha.d - b.fecha.d),
-        limiteDetalle: 0,
+        // detalle ordenado por importe (de mayor a menor) y limitado a 30 filas
+        detalle: [...estado.movsPeriodo].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)),
+        limiteDetalle: 30,
       },
     });
     const nombre = `Informe Almacen ${estado.sel.tipo} - ${estado.resumen.periodo}.docx`;

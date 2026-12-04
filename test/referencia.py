@@ -1,0 +1,51 @@
+# Calcula los valores de referencia del PDF con un parser independiente (pymupdf)
+# y los guarda en /tmp/ref-periodos.json para la auditoría del DOCX.
+import pymupdf, re, collections, json
+
+PDF = 'examples/Informe Almacén- Diciembre 04-2026.pdf'
+d = pymupdf.open(PDF)
+regs = []
+for page in d:
+    lines = collections.defaultdict(list)
+    for w in page.get_text('words'):
+        lines[round(w[1], 1)].append(w)
+    for y in sorted(lines):
+        ws = sorted(lines[y], key=lambda w: w[0])
+        if not ws or not re.match(r'^\d{6,}$', ws[0][4]):
+            continue
+        nums = [w for w in ws if re.match(r'^-?[\d.,]+$', w[4]) and 250 < w[0] < 400]
+        fes = [w[4] for w in ws if re.match(r'^\d{1,2}-[a-z]{3}-\d{2}', w[4]) and 395 < w[0] < 415]
+        if len(nums) < 2 or not fes:
+            continue
+        tot = float(nums[-1][4].replace('.', '').replace(',', '.'))
+        cant = float(nums[0][4].replace('.', '').replace(',', '.'))
+        mm = fes[0].split('-')[1]
+        tipo = ' '.join(w[4] for w in ws if 653 < w[0] < 731) or ('Recepción/ingreso' if tot >= 0 else 'Salida/egreso')
+        regs.append({'m': mm, 'art': ws[0][4], 'tot': round(tot, 2), 'cant': cant, 'tipo': tipo})
+
+def agg(rs):
+    ing = sum(r['tot'] for r in rs if r['tot'] >= 0)
+    egr = sum(-r['tot'] for r in rs if r['tot'] < 0)
+    art_monto = collections.defaultdict(float)
+    for r in rs:
+        art_monto[r['art']] += abs(r['tot'])
+    top = sorted(art_monto.items(), key=lambda x: -x[1])[:5]
+    maxdet = sorted(((abs(r['tot']), r['art'], r['tot']) for r in rs), reverse=True)[:3]
+    return {
+        'ing': round(ing, 2), 'egr': round(egr, 2), 'saldo': round(ing - egr, 2),
+        'mov': len(rs), 'arts': len({r['art'] for r in rs}),
+        'top': top, 'maxdet': maxdet,
+    }
+
+bym = collections.defaultdict(list)
+for r in regs:
+    bym[r['m']].append(r)
+orden = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+out = {}
+for m in orden:
+    out['mensual-' + m] = agg(bym[m])
+for i, t in enumerate(['T1', 'T2', 'T3', 'T4']):
+    out['trimestral-' + t] = agg([r for m in orden[i*3:i*3+3] for r in bym[m]])
+out['anual'] = agg(regs)
+json.dump(out, open('/tmp/ref-periodos.json', 'w'), ensure_ascii=False)
+print('referencia generada:', len(regs), 'movimientos,', len(out), 'períodos')

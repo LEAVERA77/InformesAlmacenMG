@@ -47,13 +47,15 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
   2. Saldo acumulado del período.
   3. Distribución por tipo de transacción (dona).
   4. Egresos por centro de costo.
-  5. Top 10 artículos por monto movilizado (nombre completo en hasta dos líneas,
+  5. Top 5 materiales por monto movilizado (nombre completo en hasta dos líneas,
      código del artículo y valor al final de cada barra).
-  6. Top 10 artículos por cantidad, con el mismo formato legible en A4.
+  6. Los mismos 5 materiales con su cantidad movida.
 - Detalle por período: movimiento mensual, tipo de transacción, centro de costo, ubicación
-  geográfica, ranking de artículos y unidades de medida. **Todas las tablas incluyen su fila de
-  totales** (ingresos, egresos, cantidad y movimientos según corresponda).
-- Anexo opcional con el detalle movimiento por movimiento.
+  geográfica, **ranking de los 30 materiales de mayor monto total** y unidades de medida.
+  **Todas las tablas incluyen su fila de totales** (ingresos, egresos, cantidad y movimientos
+  según corresponda).
+- Anexo opcional con los **30 movimientos de mayor importe** del período, ordenados por Total
+  de mayor a menor.
 - Encabezado en todas las páginas: **Almacén María Grande - ENERSA - (mes / trimestre / año)**.
 - Pie de página con numeración: **Página X de Y**.
 
@@ -114,6 +116,8 @@ El sitio es un único archivo: `index.html` en la raíz del repositorio.
 ```bash
 npm test          # extrae el PDF de examples/ y valida totales, gráficos y agregaciones
 node test/check-meses.mjs   # compara mes por mes, trimestres y año contra un cálculo independiente
+node test/e2e-auditoria.mjs # genera el DOCX de los 17 períodos y audita sus valores contra
+                            # una referencia calculada con otro parser (test/referencia.py)
 npm run e2e # abre index.html en un navegador real, sube el PDF y genera el DOCX
 ```
 

@@ -156,8 +156,9 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
   const porOrg = agrupar(movs, (r) => r.organizacion);
   const porUnidad = agrupar(movs, (r) => r.unidad);
   const porComprobante = agrupar(movs, (r) => (r.transf || '').slice(0, 2));
-  const topMonto = topArticulos(movs, 'monto', 10);
-  const topCant = topArticulos(movs, 'cantidad', 10);
+  // los rankings se ordenan siempre por MONTO total movilizado
+  const topMonto = topArticulos(movs, 'monto', 30);
+  const topCant = topArticulos(movs, 'monto', 30);
   const mesesConDatos = mes.filter((x) => x.movs > 0);
   const promedioMes = mesesConDatos.length
     ? {
@@ -171,6 +172,8 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
     serieMensual: mes,
     porTipo, porCentro, porUbic, porOrg, porUnidad, porComprobante,
     topMonto, topCant,
+    // para los gráficos: los 5 materiales de mayor monto
+    topMontoGrafico: topMonto.slice(0, 5),
     promedioMes,
     mesesConDatos: mesesConDatos.length,
     rotacion: t.egresos === 0 ? 0 : t.ingresos / t.egresos,
