@@ -152,6 +152,7 @@ function renderPreview(r, charts) {
     <div class="chartbox">${charts.serie}</div>
     <div class="split">
       <div class="chartbox">${charts.torta}</div>
+      <div class="chartbox">${charts.tortaParana}</div>
       <div class="chartbox">${charts.centro}</div>
     </div>
     <h3 style="font-size:14px;color:var(--azul-osc);margin:20px 0 0">Movimiento mensual</h3>
@@ -242,7 +243,16 @@ async function generar() {
     const svg = {
       serie: chartSerieMensual(r.serieMensual),
       saldo: chartSaldoAcumulado(r.serieMensual),
-      torta: chartTorta(r.porTipo),
+      // dona de los movimientos propios del almacén (sin las recepciones de Paraná)
+      torta: chartTorta(r.porTipoAlmacen, {
+        tituloTxt: 'Distribución por tipo de transacción',
+        sub: 'Sólo movimientos propios del almacén María Grande, sin las recepciones desde Paraná',
+      }),
+      // dona exclusiva del tránsito desde el Almacén Central de Paraná
+      tortaParana: chartTorta(r.parana.porTipo, {
+        tituloTxt: 'Recepciones desde el Almacén Central de Paraná',
+        sub: 'Ingresos por tipo de transacción (se informan aparte del almacén)',
+      }),
       centro: chartBarrasHoriz(r.porCentro.filter((x) => x.egreso > 0)
         .map((x) => ({ nombre: x.nombre, monto: x.egreso }))
         .sort((a, b) => b.monto - a.monto), {
@@ -318,6 +328,7 @@ async function descargarDocx() {
       serie: await svgAPng(svg.serie),
       saldo: await svgAPng(svg.saldo),
       tipo: await svgAPng(svg.torta),
+      tipoParana: await svgAPng(svg.tortaParana),
       centro: await svgAPng(svg.centro),
       topMonto: await svgAPng(svg.topMonto),
       topCant: await svgAPng(svg.topCant),

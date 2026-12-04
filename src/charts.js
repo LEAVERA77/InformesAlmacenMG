@@ -69,7 +69,11 @@ export function chartSerieMensual(serie, { width = 900, height = 340 } = {}) {
 }
 
 // --- 2. Torta / dona por tipo de transacción -------------------------------
-export function chartTorta(items, { width = 900, height = null, tituloTxt = 'Distribución por tipo de transacción' } = {}) {
+export function chartTorta(items, {
+  width = 900, height = null,
+  tituloTxt = 'Distribución por tipo de transacción',
+  sub = 'Participación sobre el valor total movilizado',
+} = {}) {
   if (!height) height = Math.max(300, 120 + items.length * 26);
   const datos = items
     .map((d) => ({ nombre: d.nombre, valor: d.ingreso + d.egreso }))
@@ -77,7 +81,7 @@ export function chartTorta(items, { width = 900, height = null, tituloTxt = 'Dis
     .sort((a, b) => b.valor - a.valor);
   let s = svgOpen(width, height);
   s += `<rect width="${width}" height="${height}" fill="#ffffff"/>`;
-  s += titulo(0, tituloTxt, 'Participación sobre el valor total movilizado');
+  s += titulo(0, tituloTxt, sub);
   if (!datos.length) {
     return s + `<text x="${width / 2}" y="${height / 2}" font-size="13" fill="#98a2ad" text-anchor="middle">Sin datos</text></svg>`;
   }

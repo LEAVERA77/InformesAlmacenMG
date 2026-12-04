@@ -45,11 +45,13 @@ online (GitHub Pages) o abriendo el archivo en la propia computadora.
 - Análisis gráfico:
   1. Evolución mensual de ingresos y egresos.
   2. Saldo acumulado del período.
-  3. Distribución por tipo de transacción (dona).
-  4. Egresos por centro de costo.
-  5. Top 5 materiales por monto movilizado (nombre completo en hasta dos líneas,
-     código del artículo y valor al final de cada barra).
-  6. Los mismos 5 materiales con su cantidad movida.
+  3. Distribución por tipo de transacción (dona) **sólo de los movimientos propios del
+     almacén**: las recepciones desde Paraná no entran en este gráfico.
+  4. Recepciones desde el Almacén Central de Paraná por tipo de transacción (dona aparte).
+  5. Egresos por centro de costo (sólo consumos: no incluye las recepciones de Paraná).
+  6. Top 5 materiales del almacén por monto movilizado, sin el tránsito de Paraná
+     (nombre completo en hasta dos líneas, código del artículo y valor al final de la barra).
+  7. Los mismos 5 materiales con su cantidad movida.
 - Detalle por período: movimiento mensual, tipo de transacción, centro de costo, ubicación
   geográfica, recepción desde Paraná, **ranking de los 30 materiales de mayor monto total**
   del almacén y unidades de medida. **Todas las tablas incluyen su fila de totales**

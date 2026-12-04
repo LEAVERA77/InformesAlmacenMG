@@ -319,18 +319,50 @@ export async function construirDocx({ resumen, charts, opciones }) {
   }
   if (charts.tipo) {
     cuerpo.push(h2('2.3. Distribución por tipo de transacción', { salto: true }));
+    cuerpo.push(
+      p(
+        'Se grafican únicamente los movimientos propios del Almacén María Grande. ' +
+          'Las recepciones provenientes del Almacén Central de Paraná no se incluyen en este ' +
+          'gráfico: se detallan por separado en el punto 3.5 y en el gráfico 2.4.',
+        { size: 17, italics: true, color: GRIS, after: 120 }
+      )
+    );
     cuerpo.push(imagen(charts.tipo));
   }
+  if (charts.tipoParana) {
+    cuerpo.push(h2('2.4. Recepciones desde el Almacén Central de Paraná'));
+    cuerpo.push(imagen(charts.tipoParana, { maxAnchoCm: 16.5 }));
+  }
   if (charts.centro) {
-    cuerpo.push(h2('2.4. Consumo por centro de costo'));
+    cuerpo.push(h2('2.5. Consumo por centro de costo'));
+    cuerpo.push(
+      p(
+        'Sólo egresos (consumos) del almacén; los ingresos desde el Almacén Central de Paraná ' +
+          'no se incluyen en este gráfico.',
+        { size: 17, italics: true, color: GRIS, after: 120 }
+      )
+    );
     cuerpo.push(imagen(charts.centro));
   }
   if (charts.topMonto) {
-    cuerpo.push(h2('2.5. Materiales de mayor impacto económico (top 5 por monto)'));
+    cuerpo.push(h2('2.6. Materiales de mayor impacto económico (top 5 por monto)'));
+    cuerpo.push(
+      p(
+        'Materiales movilizados por el almacén, sin las recepciones desde el Almacén Central ' +
+          'de Paraná (ver el ranking completo en el punto 3.6).',
+        { size: 17, italics: true, color: GRIS, after: 120 }
+      )
+    );
     cuerpo.push(imagen(charts.topMonto));
   }
   if (charts.topCant) {
-    cuerpo.push(h2('2.6. Materiales con mayor cantidad movida (top 5)'));
+    cuerpo.push(h2('2.7. Materiales con mayor cantidad movida (top 5)'));
+    cuerpo.push(
+      p(
+        'Mismos materiales del gráfico 2.6 (los de mayor monto del almacén) medidos en cantidad.',
+        { size: 17, italics: true, color: GRIS, after: 120 }
+      )
+    );
     cuerpo.push(imagen(charts.topCant));
   }
 

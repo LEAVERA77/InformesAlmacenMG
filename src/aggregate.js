@@ -190,6 +190,9 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
   const resumenParana = totales(movsParana);
   const topParana = topArticulos(movsParana, 'monto', 30);
   const porTipoParana = agrupar(movsParana, etiquetaTipo);
+  // Los gráficos de tipo de transacción van separados en dos donas: los
+  // movimientos propios del almacén y las recepciones desde Paraná.
+  const porTipoAlmacen = agrupar(movsAlmacen, etiquetaTipo);
   const porOrg = agrupar(movs, (r) => r.organizacion);
   const porUnidad = agrupar(movs, (r) => r.unidad);
   const porComprobante = agrupar(movs, (r) => (r.transf || '').slice(0, 2));
@@ -209,6 +212,7 @@ export function construirResumen(movs, { desde, hasta, periodo }) {
     periodo, desde, hasta, ...t,
     serieMensual: mes,
     porTipo, porCentro, porUbic, porOrg, porUnidad, porComprobante,
+    porTipoAlmacen,
     topMonto, topCant,
     // para los gráficos: los 5 materiales de mayor monto
     topMontoGrafico: topMonto.slice(0, 5),
